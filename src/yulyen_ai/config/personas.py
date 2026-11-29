@@ -100,6 +100,23 @@ def _parse_persona_files(
     return personas
 
 
+def get_default_model() -> str | None:
+    """Das gemeinsame Modell, das das Ensemble vorschlägt (#105) — oder ``None``.
+
+    ``default_model:`` steht auf oberster Ebene von ``personas_base.yaml``,
+    neben ``personas:``. Ob es gilt, entscheidet ``config.models.shared_model``
+    (Schalter ``core.allow_ensemble_models``).
+    """
+    base_path, _ = _resolve_persona_files()
+    return _parse_default_model(str(base_path), base_path.stat().st_mtime_ns)
+
+
+@lru_cache(maxsize=8)
+def _parse_default_model(base_file: str, base_mtime_ns: int) -> str | None:
+    data = yaml.safe_load(Path(base_file).read_text(encoding="utf-8")) or {}
+    return str(data.get("default_model") or "").strip() or None
+
+
 def get_prompt_by_name(name: str) -> str:
     """Returns the prompt text for a persona by name."""
     for persona in _load_system_prompts():

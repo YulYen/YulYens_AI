@@ -307,12 +307,12 @@ class WebUI:
         gelesen, weil die Profi-Option den Default zur Laufzeit wechseln kann.
         """
         if app == GUEST_APP:
-            return str(self.cfg.core.get("model_name", ""))
+            return str(self.factory.default_model())
         return str(self.factory.solo_model(persona_name))
 
     def _solo_models(self) -> dict[str, str]:
         """Persona-Key → eigenes Modell, nur wo es vom Default abweicht (#85)."""
-        default = str(self.cfg.core.get("model_name", ""))
+        default = str(self.factory.default_model())
         result: dict[str, str] = {}
         for name in get_all_persona_names():
             model = str(self.factory.solo_model(name))
@@ -322,7 +322,7 @@ class WebUI:
 
     def _orchestra_hint(self) -> str:
         return self._t(
-            "web_orchestra_hint", model_name=str(self.cfg.core.get("model_name", ""))
+            "web_orchestra_hint", model_name=str(self.factory.default_model())
         )
 
     def _orchestra_markdown(self) -> str:
@@ -540,12 +540,15 @@ class WebUI:
         Liefert (Statuszeile, Orchester-Überschrift): das Orchester spielt auf
         dem Default und nennt es (#85), die Zeile darf also nicht beim alten
         Modell stehen bleiben. Solo-Modelle einzelner Personas bleiben, wie sie
-        sind — die Profi-Option wechselt nur den Default.
+        sind — die Profi-Option wechselt nur den Default, schlägt dabei aber
+        auch ``default_model:`` des Ensembles (#105).
         """
         choice = (choice or "").strip()
         if not choice:
             return gr.update(value="", visible=False), gr.update()
-        self.cfg.override("core", {"model_name": choice})
+        # Über die Factory, nicht per cfg.override (#105): die Wahl schlägt auch
+        # das Ensemble-Modell, und core.model_name bleibt, was eingetragen ist.
+        self.factory.choose_default_model(choice)
         if session.bot:
             # Laufendes Gespräch: Streamer neu bauen (History lebt im gr.State),
             # damit auch die Cutoff-Zeile im System-Prompt zum Modell passt.
@@ -1256,7 +1259,7 @@ class WebUI:
 
     def launch(self) -> None:
         ui = self.texts
-        default_model = str(self.cfg.core.get("model_name", ""))
+        default_model = str(self.factory.default_model())
         project_title = ui.get("project_name")
         choose_persona_txt = ui.get("web_solo_hint", ui.get("choose_persona"))
         new_chat_label = ui.get("new_chat")

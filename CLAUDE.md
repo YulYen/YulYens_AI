@@ -308,6 +308,8 @@ meist ein Fehler, der genau so passiert ist — steht in der verlinkten Datei.
 - **Solo/Orchester (#85):** wer mehrere Personas zusammenspielen lässt, nimmt
   `get_streamer_for_orchestra`, nie `get_streamer_for_persona` (das ist das
   Solo mit eigenem Modell); der Gast bekommt nie ein eigenes Modell.
+- **Welches Modell spielt, sagt `factory.default_model()`/`solo_model()`
+  (#105)**, nie `core.model_name` direkt — das Ensemble kann es überstimmen.
 - **Mail-Adapter:** Antwort an `From`, nie `Reply-To`; **erst markieren, dann
   senden** — und den IMAP-Status prüfen, `imaplib` wirft bei `NO` nicht; ohne
   `allowed_senders` kein Start; einmal beim Lesen kürzen.

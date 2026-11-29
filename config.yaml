@@ -13,6 +13,12 @@ core:
   # personas were tuned on ministral-3:14b; that tuning is kept as the
   # ensemble examples/classic_ministral14b.
   model_name: "gemma4:26b" # e.g. "ministral-3:14b", "ministral-3:8b"
+  # May the ensemble pick models (default true)? An ensemble can name a shared
+  # model (`default_model:` in personas_base.yaml) and a solo model per persona
+  # (`model:`); both win over model_name above. Set false to play everything on
+  # model_name, e.g. with little VRAM or without pulling the ensemble's model.
+  # The pro option in the web UI still switches the shared model until restart.
+  allow_ensemble_models: true
   # Preload the model in a background thread at startup so the first question
   # hits a warm model. The app starts fine even if Ollama is not running.
   warm_up: true

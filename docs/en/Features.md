@@ -38,10 +38,39 @@ Good to know:
 - **Solo is every path that asks exactly one persona**: chat in the web UI and terminal, the one-shot API, the OpenAI-compatible `/v1` (`model` = persona name) and the mail adapter. All of them use the persona's own model.
 - **Guest personas** play solo, but always on the shared model.
 - **Loading time:** switching between a solo persona with its own model and the orchestra may make Ollama load the other model first, so the first answer takes longer. That is expected.
-- **Advanced option** (web UI, "Advanced"): switching the model there changes the shared model. Personas with their own model keep it.
+- **Advanced option** (web UI, "Advanced"): switching the model there changes the shared model until restart, also over an ensemble's `default_model:`. Personas with their own model keep it.
 - `llm_options` (temperature, `num_ctx` …) apply to both of a persona's models.
 - `--doctor` and `/healthz` check every configured model (`solo_model[PETER]`) — so run `ollama pull qwen3:15b` first.
 - Without any `model:` nothing changes except the start page layout.
+
+### One model for the whole ensemble (`default_model`)
+
+An ensemble can also set the **shared model** itself, with `default_model:` at the top level of `personas_base.yaml`:
+
+```yaml
+default_model: "qwen3.8:27b"
+
+personas:
+  - name: ADA
+    …
+```
+
+The whole ensemble then plays on that model, solo and in the orchestra (Ask-All, summary, AI dialog, guests), without touching `core.model_name`. A persona with its own `model:` keeps playing solo on that one.
+
+**What applies when several are set:**
+
+1. The web UI's **advanced option**, until restart.
+2. Otherwise the **ensemble**: the persona's `model:` for solo, `default_model:` for everything else.
+3. Otherwise **`core.model_name`**.
+
+**If you don't want the ensemble to decide**, for example with little VRAM or because you haven't pulled its model, set this in `config.local.yaml`:
+
+```yaml
+core:
+  allow_ensemble_models: false
+```
+
+Everything then plays on `core.model_name`; `default_model:` and `model:` are ignored. The default is `true`. `--doctor` and `/healthz` always check the model that actually plays: with `default_model:` that one, not `core.model_name`.
 
 ### Letting a persona think (`think`)
 
@@ -65,7 +94,7 @@ An ensemble bundles personas together with their system prompts, LLM options (te
 
 - **`classic`** — LEAH, DORIS, PETER, POPCORN (default, `python -m yulyen_ai -e classic`)
 - **`examples/classic_ministral14b`** — the same four, with the temperatures and prompts tuned for `ministral-3:14b` (the state before the switch to `gemma4:26b`). Meant for cards with 12–16 GB of VRAM: set `core.model_name: "ministral-3:14b"` in `config.local.yaml`, then run `python -m yulyen_ai -e examples/classic_ministral14b`
-- **`examples/coding_team`** — a small software team: ADA (architecture, options with one recommendation), ZETA (development, runnable code), ELI (review, findings by severity) and LYRA (design, the user's point of view). It shines in Ask-All with a summary and in the AI dialogue between ZETA and ELI. Solo, the team plays on `qwen3.8:27b` (`ollama pull qwen3.8:27b`); Ask-All, the summary and the AI dialogue run on `core.model_name` as always. To put the whole team on Qwen, set `core.model_name: "qwen3.8:27b"` in `config.local.yaml` or switch the model via the advanced option. The model is dense and about 18 GB — on a 16 GB card part of it runs on the CPU and answers arrive noticeably slower. Start with `python -m yulyen_ai -e examples/coding_team`
+- **`examples/coding_team`** — a small software team: ADA (architecture, options with one recommendation), ZETA (development, runnable code), ELI (review, findings by severity) and LYRA (design, the user's point of view). It shines in Ask-All with a summary and in the AI dialogue between ZETA and ELI. The whole team plays on `qwen3.8:27b` (`default_model:`, run `ollama pull qwen3.8:27b` first), solo as well as in Ask-All, the summary and the AI dialogue. To play it on `core.model_name` instead, set `core.allow_ensemble_models: false` in `config.local.yaml` or switch the model via the advanced option. The model is dense and about 18 GB — on a 16 GB card part of it runs on the CPU and answers arrive noticeably slower. Start with `python -m yulyen_ai -e examples/coding_team`
 
 ![Coding team: persona selection with ADA, ZETA, ELI and LYRA](../screenshot_coding_team.png)
 
@@ -149,7 +178,7 @@ the same streamer the UI uses.
 
 The mapping is the trick: **`model` is the persona name.** `/v1/models` therefore
 lists personas rather than LLMs — which model runs underneath stays a server-side
-decision (`core.model_name`).
+decision (`core.model_name`, or the ensemble's model).
 
 ```bash
 # Available personas

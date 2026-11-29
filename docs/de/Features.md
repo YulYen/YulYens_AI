@@ -36,10 +36,39 @@ Zu wissen:
 - **Ein Solo ist jeder Weg, der genau eine Persona fragt**: Chat in Web und Terminal, One-Shot-API, OpenAI-kompatibles `/v1` (`model` = Persona-Name) und der Mail-Adapter. Alle nehmen das eigene Modell.
 - **Der Gast** spielt solo, aber immer auf dem gemeinsamen Modell.
 - **Ladezeit:** Wechselt man zwischen einer Solo-Persona mit eigenem Modell und dem Orchester, muss Ollama unter Umständen erst das andere Modell laden — die erste Antwort dauert dann länger. Das ist kein Fehler.
-- **Profi-Option** (Web-UI, „Erweitert"): Der Modellwechsel dort ändert das gemeinsame Modell. Eigene Modelle einzelner Personas bleiben, wie sie sind.
+- **Profi-Option** (Web-UI, „Erweitert"): Der Modellwechsel dort ändert das gemeinsame Modell bis zum Neustart, auch gegenüber einem `default_model:` des Ensembles. Eigene Modelle einzelner Personas bleiben, wie sie sind.
 - `llm_options` (Temperatur, `num_ctx` …) gelten für beide Modelle der Persona.
 - `--doctor` und `/healthz` prüfen jedes eingetragene Modell (`solo_model[PETER]`) — vorher also `ollama pull qwen3:15b`.
 - Ohne `model:` ändert sich nichts außer der Aufteilung der Startseite.
+
+### Ein Modell fürs ganze Ensemble (`default_model`)
+
+Ein Ensemble kann auch das **gemeinsame Modell** selbst festlegen, mit `default_model:` auf oberster Ebene von `personas_base.yaml`:
+
+```yaml
+default_model: "qwen3.8:27b"
+
+personas:
+  - name: ADA
+    …
+```
+
+Dann spielt das ganze Ensemble auf diesem Modell, solo wie im Orchester (Ask-All, Fazit, AI-Dialog, Gast), ohne dass man `core.model_name` umstellt. Eine Persona mit eigenem `model:` spielt solo weiter auf ihrem.
+
+**Was gilt, wenn mehreres gesetzt ist:**
+
+1. Die **Profi-Option** der Web-UI, bis zum Neustart.
+2. Sonst das **Ensemble**: `model:` der Persona fürs Solo, `default_model:` für alles andere.
+3. Sonst **`core.model_name`**.
+
+**Wer das Ensemble nicht bestimmen lassen will**, etwa mit wenig VRAM oder weil das Modell nicht gezogen ist, setzt in `config.local.yaml`:
+
+```yaml
+core:
+  allow_ensemble_models: false
+```
+
+Dann spielt alles auf `core.model_name`, und `default_model:` und `model:` werden ignoriert. Der Default ist `true`. `--doctor` und `/healthz` prüfen immer das Modell, das tatsächlich spielt: mit `default_model:` also dieses, nicht `core.model_name`.
 
 ### Denken einschalten (`think`)
 
@@ -63,7 +92,7 @@ Ein Ensemble bündelt Personas mit ihren System-Prompts, LLM-Optionen (Temperatu
 
 - **`classic`** — LEAH, DORIS, PETER, POPCORN (Standard, `python -m yulyen_ai -e classic`)
 - **`examples/classic_ministral14b`** — dieselben vier, mit den Temperaturen und Prompts, die auf `ministral-3:14b` abgestimmt sind (Stand vor dem Wechsel auf `gemma4:26b`). Gedacht für Karten mit 12–16 GB VRAM: `core.model_name: "ministral-3:14b"` in `config.local.yaml` setzen, dann `python -m yulyen_ai -e examples/classic_ministral14b`
-- **`examples/coding_team`** — ein kleines Software-Team: ADA (Architektur, Optionen mit einer Empfehlung), ZETA (Entwicklung, lauffähiger Code), ELI (Review, Befunde nach Schweregrad) und LYRA (Design, Sicht des Nutzers). Am meisten bringt es im Ask-All mit Fazit und im AI-Dialog zwischen ZETA und ELI. Solo spielt das Team auf `qwen3.8:27b` (`ollama pull qwen3.8:27b`); Ask-All, Fazit und AI-Dialog laufen wie immer auf `core.model_name`. Wer das ganze Team auf Qwen will, setzt `core.model_name: "qwen3.8:27b"` in `config.local.yaml` oder wechselt das Modell über die Profi-Option. Das Modell ist dicht und rund 18 GB groß — auf einer 16-GB-Karte läuft ein Teil auf der CPU und die Antworten kommen spürbar langsamer. Start: `python -m yulyen_ai -e examples/coding_team`
+- **`examples/coding_team`** — ein kleines Software-Team: ADA (Architektur, Optionen mit einer Empfehlung), ZETA (Entwicklung, lauffähiger Code), ELI (Review, Befunde nach Schweregrad) und LYRA (Design, Sicht des Nutzers). Am meisten bringt es im Ask-All mit Fazit und im AI-Dialog zwischen ZETA und ELI. Das ganze Team spielt auf `qwen3.8:27b` (`default_model:`, vorher `ollama pull qwen3.8:27b`), solo wie in Ask-All, Fazit und AI-Dialog. Wer es auf `core.model_name` spielen will, setzt `core.allow_ensemble_models: false` in `config.local.yaml` oder wechselt das Modell über die Profi-Option. Das Modell ist dicht und rund 18 GB groß — auf einer 16-GB-Karte läuft ein Teil auf der CPU und die Antworten kommen spürbar langsamer. Start: `python -m yulyen_ai -e examples/coding_team`
 
 ![Coding-Team: Persona-Auswahl mit ADA, ZETA, ELI und LYRA](../screenshot_coding_team.png)
 
@@ -149,7 +178,7 @@ Wiki-Injektion und Gesprächs-Ablage, weil derselbe Streamer arbeitet wie in der
 
 Der Trick ist die Zuordnung: **`model` ist der Persona-Name.** `/v1/models`
 listet daher die Personas und nicht die LLMs — welches Modell darunter läuft,
-bleibt Serversache (`core.model_name`).
+bleibt Serversache (`core.model_name` bzw. das Modell des Ensembles).
 
 ```bash
 # Verfügbare Personas

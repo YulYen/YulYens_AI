@@ -83,11 +83,23 @@ in them turns out to be wrong, it gets corrected in a later entry.
 
 - **Sample ensemble `examples/coding_team`**: a small software team — ADA
   (architect), ZETA (developer), ELI (reviewer) and LYRA (UX/UI designer).
-  Solo, each of them answers with `qwen3.8:27b`, so run
-  `ollama pull qwen3.8:27b` first; Ask-All, the summary and the AI dialogue
-  stay on `core.model_name`. For the whole team on Qwen, set
-  `core.model_name: "qwen3.8:27b"` or switch via the advanced option. The model
-  is dense and about 18 GB, so on a 16 GB card expect slower answers.
+  The whole team plays on `qwen3.8:27b` (`default_model:`, see below), solo as
+  well as in Ask-All, the summary and the AI dialogue, so run
+  `ollama pull qwen3.8:27b` first, or set `core.allow_ensemble_models: false`
+  to keep it on `core.model_name`. The model is dense and about 18 GB, so on a
+  16 GB card expect slower answers.
+- **An ensemble can set its shared model**: `default_model:` at the top of
+  `personas_base.yaml`. It applies to Ask-All, the summary, the AI dialogue,
+  guests and every persona without its own `model:`. Together with the
+  per-persona `model:` it now **wins over `core.model_name`**; the web UI's
+  advanced option still wins over both until restart. **New switch
+  `core.allow_ensemble_models`** (default `true`): set it to `false` to play
+  everything on `core.model_name` and ignore the ensemble's `default_model:`
+  and `model:`. None of the bundled ensembles except `examples/coding_team`
+  sets a model, so nothing changes for `classic`. `--doctor` and `/healthz`
+  now check the model that actually plays (`ollama_model`), and skip the
+  `solo_model[…]` lines when the switch is off. `scripts/warmup_ping.py` warms
+  the ensemble's model too.
 - **`think: true` per persona** in `personas_base.yaml`, next to `model:`: lets
   a reasoning model (Qwen 3.x, Gemma 4) think before it answers, wherever that
   persona speaks (solo, Ask-All, AI dialogue). The Ask-All summary, guests,

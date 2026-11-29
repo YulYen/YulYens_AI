@@ -29,7 +29,11 @@ def _create_terminal_ui() -> TerminalUI:
         },
     )
 
-    return TerminalUI(factory=None, config=dummy_config, wiki=WikiLookup())
+    # Die Überschriften nennen das gemeinsame Modell, und das kennt seit #105
+    # nur die Factory (Profi-Wahl, Ensemble-Modell, core.model_name).
+    factory = factory_double()
+    factory.default_model.return_value = "dummy"
+    return TerminalUI(factory=factory, config=dummy_config, wiki=WikiLookup())
 
 
 def test_terminal_ui_start_menu_shows_ask_all_when_enabled(monkeypatch, capsys) -> None:

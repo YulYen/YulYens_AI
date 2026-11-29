@@ -10,7 +10,7 @@ Alle Ensembles liegen im Verzeichnis [`ensembles/`](../../ensembles). Ein Ensemb
 - `locales/<sprache>/personas.yaml` – Sprachabhängige Beschreibungen, Prompts und Metadaten
 - `static/personas/<NAME>/{thumb.webp,full.webp}` – (optional) Web-UI-Avatare
 
-> 💡 Tipp: Das Beispiel-Ensemble [`ensembles/examples/coding_team`](../../ensembles/examples/coding_team) zeigt eine vollständige Beispielstruktur mit Lokalisierung (de/en), Avatar-Bildern und einem eigenen Solo-Modell je Persona (`model:`). Starten lässt es sich per `python -m yulyen_ai -e examples/coding_team`.
+> 💡 Tipp: Das Beispiel-Ensemble [`ensembles/examples/coding_team`](../../ensembles/examples/coding_team) zeigt eine vollständige Beispielstruktur mit Lokalisierung (de/en), Avatar-Bildern und einem gemeinsamen Modell fürs ganze Team (`default_model:`). Starten lässt es sich per `python -m yulyen_ai -e examples/coding_team`.
 
 ## Schritt-für-Schritt-Anleitung
 
@@ -22,10 +22,11 @@ Alle Ensembles liegen im Verzeichnis [`ensembles/`](../../ensembles). Ein Ensemb
    Passe den Ordnernamen an (nur Kleinbuchstaben und `_` oder `-` haben sich bewährt). Entferne anschließend nicht benötigte Sprachen.
 
 2. **`personas_base.yaml` anpassen**
+   - `default_model` (optional, oberste Ebene neben `personas:`) legt das **gemeinsame Modell des Ensembles** fest: Orchester, Fazit, Gast und jede Persona ohne eigenes `model`. Es schlägt `core.model_name`, solange der Betreiber das nicht mit `core.allow_ensemble_models: false` abschaltet. Siehe [Ein Modell fürs ganze Ensemble](Features.md#ein-modell-fürs-ganze-ensemble-default_model).
    - Lege unter `personas:` alle Charaktere an.
    - `name` muss eindeutig sein und dient gleichzeitig als Schlüssel für Bilder.
    - `llm_options` überschreibt globale Einstellungen wie Temperatur, Seed oder `num_ctx`.
-   - `model` (optional) gibt der Persona ein **eigenes Modell fürs Solo**, also für das Gespräch zu zweit. Im Orchester (Ask-All, AI-Dialog) spielt sie trotzdem auf `core.model_name`. Siehe [Solo und Orchester](Features.md#solo-und-orchester).
+   - `model` (optional) gibt der Persona ein **eigenes Modell fürs Solo**, also für das Gespräch zu zweit. Im Orchester (Ask-All, AI-Dialog) spielt sie trotzdem auf dem gemeinsamen Modell (`default_model` bzw. `core.model_name`). Siehe [Solo und Orchester](Features.md#solo-und-orchester).
    - `think: true` (optional, Default `false`) lässt das Modell der Persona **vor der Antwort denken**, überall, wo sie spricht (Solo, Ask-All, AI-Dialog); Fazit und Gast denken nie. Das Denken wird verworfen, nicht angezeigt, und das erste Zeichen kommt erst danach, oft nach einer halben Minute und mehr. Siehe [Denken einschalten](Features.md#denken-einschalten-think).
    - `defaults.featured: true` markiert eine Persona für die Web-UI als Startauswahl.
    - Andere Keys auf dieser Ebene meldet `--doctor` als unbekannt (Tippfehler wie `thinking:`).

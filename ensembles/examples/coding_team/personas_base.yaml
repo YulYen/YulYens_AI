@@ -1,3 +1,9 @@
+# Das ganze Team spielt auf Qwen (#105): Solo, Ask-All, Fazit und AI-Dialog.
+# Wer das nicht will (zu wenig VRAM, Qwen nicht gezogen), setzt in
+# config.local.yaml `core.allow_ensemble_models: false` — dann gilt
+# core.model_name. Die Profi-Option der WebUI wechselt es bis zum Neustart.
+default_model: "qwen3.8:27b"
+
 personas:
   # Ein Software-Team als Beispiel-Ensemble: Architektur, Entwicklung, Review,
   # Design. Gedacht vor allem für Ask-All mit Fazit (eine Frage, vier
@@ -6,10 +12,8 @@ personas:
   # Die Temperaturen sind Startwerte, nicht gemessen. Wer nachstimmt, zählt mit
   # festen Seeds nach (Lab: `python -m yulyen_lab tasting`).
   #
-  # `model:` gilt nur fürs Solo, das Gespräch zu zweit (#85). Ask-All, Fazit
-  # und AI-Dialog spielen auf `core.model_name`. Wer das ganze Team auf Qwen
-  # will, setzt dort `core.model_name: "qwen3.8:27b"` (config.local.yaml) oder
-  # wechselt den Default in der WebUI über die Profi-Option.
+  # Kein `model:` je Persona: Das gälte nur fürs Solo (#85), und das spielt
+  # ohnehin auf dem default_model oben.
   #
   # qwen3.8:27b ist ein dichtes Modell mit rund 18 GB — auf einer 16-GB-Karte
   # läuft ein Teil auf der CPU, das kostet bei einem dichten Modell spürbar
@@ -20,24 +24,20 @@ personas:
   # Denken besser codet, misst erst das Lab. Es kostet Wartezeit, das erste
   # Zeichen kommt erst nach dem Denken.
   - name: ADA
-    model: "qwen3.8:27b"
     llm_options:
       temperature: 0.4
       num_ctx: 16384
     defaults:
       featured: true
   - name: ZETA
-    model: "qwen3.8:27b"
     llm_options:
       temperature: 0.6
       num_ctx: 16384
   - name: ELI
-    model: "qwen3.8:27b"
     llm_options:
       temperature: 0.2
       num_ctx: 16384
   - name: LYRA
-    model: "qwen3.8:27b"
     llm_options:
       temperature: 0.7
       num_ctx: 16384
