@@ -39,12 +39,14 @@ hierher — vor den Merge, nicht danach.
 "Nichts" ist eine gültige Antwort, wenn sie stimmt.
 -->
 
-## Was man leicht umdreht
+## Entwurfsentscheidungen, die man leicht übersieht
 
 <!--
 Optional, aber die Stelle, an der dieses Projekt sein Geld verdient: welche
-Entscheidung sieht aus wie ein Detail und ist keins? Was fällt still um, wenn
-jemand sie zurücknimmt?
+Entscheidung sieht aus wie ein Detail und ist keins — so, dass ein späterer
+Umbau sie mit gutem Gewissen „aufräumen" würde? Was geht kaputt, ohne dass ein
+Test anschlägt, wenn jemand sie zurücknimmt? Offensichtliche Entscheidungen
+gehören nach „Worum es geht", nicht hierher.
 
 Beispiele aus dem Archiv: erst markieren, dann senden (#14). Der Guard filtert
 pro Meldung, bevor zusammengefügt wird (#73). Ein nicht deutbarer Vote-Index
