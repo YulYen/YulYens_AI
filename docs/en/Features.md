@@ -43,6 +43,22 @@ Good to know:
 - `--doctor` and `/healthz` check every configured model (`solo_model[PETER]`) — so run `ollama pull qwen3:15b` first.
 - Without any `model:` nothing changes except the start page layout.
 
+### Letting a persona think (`think`)
+
+Reasoning models such as Qwen 3.x or Gemma 4 can think before they answer. By default this is off for every persona. An ensemble can switch it on for a persona with `think: true` in `personas_base.yaml`:
+
+```yaml
+  - name: PETER
+    model: "qwen3.8:27b"
+    think: true
+```
+
+- **It applies wherever PETER speaks:** solo, in Ask-All and in the AI dialog, so also on the shared model. The Ask-All summary and guests never think.
+- **The thinking is discarded**, not shown. You only see the answer.
+- **Waiting time:** the first character only arrives after the thinking, often after half a minute or more for a dense 27B model partly in system RAM. The app itself does not time out during that pause. A reverse proxy (nginx: 60 s), an MCP client or your own HTTP client may, so raise its read timeout there.
+- **Model cannot think:** Ollama rejects the request. The chat then says which persona and model are affected and what to do. `--doctor`, `/healthz` and the start log warn beforehand (`think[PETER]`).
+- Without `think:` nothing changes.
+
 ## Persona ensembles
 
 An ensemble bundles personas together with their system prompts, LLM options (temperature, `repeat_penalty`, `num_ctx`) and avatars. Which one is loaded at start-up is decided by `--ensemble` / `-e`. Three ensembles ship with the repo:

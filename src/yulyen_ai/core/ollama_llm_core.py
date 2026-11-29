@@ -13,6 +13,12 @@ denkt aber trotzdem — 618 Tokens Überlegung für eine Fünf-Wort-Antwort, im
 Live-Test zweimal eine leere Antwort. Ollama 0.40.16 nimmt `think=False` bei
 allen sieben getesteten Modellen an, auch bei denen ohne die Fähigkeit;
 abgewiesen wird nur `think=True`.
+
+**Ausnahme seit #106:** Eine Persona mit `think: true` in `personas_base.yaml`
+lässt ihr Modell denken. Nur `stream_chat` reicht den Wunsch durch, und nur der
+Persona-Streamer setzt ihn; Warm-up, Karl und Fazit bleiben bei `False`. Das
+Denken wird verworfen, nicht angezeigt — der Streamer liest weiter nur
+`message.content`, die Denk-Chunks laufen leer durch.
 """
 
 from __future__ import annotations
@@ -55,6 +61,7 @@ class OllamaLLMCore(LLMCore):
             keep_alive=keep_alive,
             messages=[{"role": "user", "content": "..."}],
             options=options or {},
+            # Fest: der Warm-up soll nur laden, nie denken (#106).
             think=False,
         )
 
@@ -64,6 +71,7 @@ class OllamaLLMCore(LLMCore):
         messages: list[dict[str, Any]],
         options: dict[str, Any] | None = None,
         keep_alive: int = 600,
+        think: bool = False,
     ):
         """
         Starts a streaming chat.
@@ -72,6 +80,7 @@ class OllamaLLMCore(LLMCore):
         :param messages: List of messages (in Ollama format)
         :param options: Generation options (temperature, top_p, …)
         :param keep_alive: Keep-alive timeout
+        :param think: Let the model think first (#106); default ``False``
         :returns: Iterator over the response chunks
         """
         return self._client.chat(
@@ -80,5 +89,5 @@ class OllamaLLMCore(LLMCore):
             messages=messages,
             options=options or {},
             stream=True,
-            think=False,
+            think=bool(think),
         )

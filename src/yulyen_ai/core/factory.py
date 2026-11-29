@@ -138,6 +138,18 @@ class AppFactory:
             own = None
         return own or self.default_model()
 
+    def persona_thinks(self, persona_name: str) -> bool:
+        """Darf das Modell für diese Persona denken (#106)?
+
+        ``think: true`` aus ``personas_base.yaml`` gilt überall, wo die Persona
+        spricht — Solo wie Orchester. Ein Name außerhalb des Ensembles (Gast,
+        Fazit) denkt nie.
+        """
+        try:
+            return personas.get_think(persona_name)
+        except ValueError:
+            return False
+
     def has_soloists(self) -> bool:
         """True, sobald mindestens eine Persona solo ein anderes Modell spielt."""
         default = self.default_model()
@@ -282,6 +294,7 @@ class AppFactory:
             system_prompt_with_date(persona_name, self._cfg, model_name),
             personas.get_options(persona_name) or {},
             model_name,
+            think=self.persona_thinks(persona_name),
         )
 
     def get_streamer_for_guest(
@@ -292,6 +305,10 @@ class AppFactory:
         Identisch zum Persona-Pfad, nur ohne Umweg über die Ensemble-YAML —
         Guard, Wiki, Kontext-Management und Gesprächs-Ablage kommen dadurch gratis
         mit, statt für den Gast nachgebaut zu werden.
+
+        Der Gast denkt nie (#106) — und damit auch das Ask-All-Fazit nicht,
+        das über diesen Weg läuft: Zusammenfassen ist keine Denkaufgabe, und
+        das Fazit käme sonst erst nach dem Nachdenken.
         """
         return self._build_streamer(
             name,
@@ -301,7 +318,13 @@ class AppFactory:
         )
 
     def _build_streamer(
-        self, persona_name: str, persona_prompt: str, options: dict, model_name: str
+        self,
+        persona_name: str,
+        persona_prompt: str,
+        options: dict,
+        model_name: str,
+        *,
+        think: bool = False,
     ) -> YulYenStreamingProvider:
         core_cfg = self._cfg.core
         log_prefix = self._cfg.logging["conversation_prefix"]
@@ -314,10 +337,11 @@ class AppFactory:
         llm_core = self._create_llm_core(backend, base_url)
 
         logging.debug(
-            "Creating streamer for %s with backend '%s', model '%s'",
+            "Creating streamer for %s with backend '%s', model '%s', think=%s",
             persona_name,
             backend,
             model_name,
+            think,
         )
 
         streamer_base_url = base_url if base_url is not None else ""
@@ -334,6 +358,7 @@ class AppFactory:
             llm_core=llm_core,  # inject
             store=self.get_store(),
             jsonl_log=bool(log_cfg.get("conversation_jsonl", False)),
+            think=think,
         )
 
         # Security guard configured via YAML

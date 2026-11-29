@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError
 
 # Sektionen, die das Schema kennt. Alles andere auf oberster Ebene ist ein
 # Tippfehler-Kandidat — gemeldet, nie blockierend.
@@ -329,6 +329,12 @@ class BasePersona(BaseModel):
     llm_options: LlmOptions | None = None
     # Eigenes Modell fürs Solo (#85); das Orchester bleibt auf core.model_name.
     model: str | None = None
+    # Das Modell darf denken (#106) — überall, wo die Persona spricht, nie im
+    # Fazit. Strikt, weil der Lader nur ein echtes ``true`` gelten lässt: ein
+    # ``think: "false"`` hieße für pydantic False, für ``bool()`` aber True.
+    think: StrictBool = False
+    # Freies Mapping (``featured`` …); hier steigt die Key-Prüfung nicht ein.
+    defaults: dict[str, Any] | None = None
 
 
 class PersonasBase(BaseModel):
@@ -425,6 +431,17 @@ def validate_ensemble(ensemble_dir: Path, language: str) -> list[str]:
         base = PersonasBase.model_validate(base_raw)
     except ValidationError as exc:
         return _format_errors(exc, where=str(base_file))
+
+    # Unbekannte Keys je Persona (#106): ein ``thinking: true`` statt
+    # ``think: true`` liefe sonst still als „denkt nicht" durch. Nur diese
+    # Ebene — ``llm_options`` reicht Ollama-Optionen durch, die das Modell
+    # nicht alle kennt, und ``defaults`` ist ein freies Mapping.
+    for index, persona in enumerate(base.personas):
+        for key in sorted(persona.model_extra or {}):
+            problems.append(
+                f"{base_file}: personas.{index} ({persona.name}): unbekannte "
+                f"Einstellung '{key}' — Tippfehler?"
+            )
 
     localized = locale_raw.get("personas")
     if not isinstance(localized, dict):

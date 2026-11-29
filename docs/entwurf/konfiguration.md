@@ -44,6 +44,15 @@ Zwei Regeln fürs Weiterbauen, beide notwendig:
    steigt nur in echte Untermodelle ein. Sonst wäre jeder angelegte Nutzer eine
    Warnung — und Warnungen, die immer kommen, liest bald niemand mehr.
 
+**Ensemble-Dateien: seit #106 nur die Persona-Ebene.** Bis dahin prüfte
+`validate_ensemble` Typen, aber keine unbekannten Keys, also lief ein
+`thinking: true` statt `think: true` still als „denkt nicht“ durch. Geprüft
+wird jetzt jede Persona in `personas_base.yaml`, aber **nicht rekursiv**:
+`llm_options` reicht Ollama-Optionen durch, die `LlmOptions` nicht alle kennt
+(`top_p`, `seed` …), und `defaults` ist ein freies Mapping. Ein neues
+Persona-Feld gehört deshalb in `BasePersona`, sonst meldet `--doctor` es als
+Tippfehler (`test_the_shipped_ensembles_have_no_unknown_persona_keys`).
+
 **Tests ignorieren das lokale Override:** Die Test-Suite setzt automatisch
 `YULYEN_SKIP_LOCAL_CONFIG=1` (autouse-Fixture in `tests/conftest.py`), damit
 eine persönliche `config.local.yaml` die Tests nicht anders laufen lässt als

@@ -28,7 +28,9 @@ All ensembles live in [`ensembles/`](../../ensembles). A typical ensemble contai
    - `name` must be unique and also matches the directory used for images.
    - `llm_options` overrides global defaults such as temperature, seed, or `num_ctx`.
    - `model` (optional) gives the persona **its own model for solo chats** (one-on-one). In the orchestra (Ask-All, AI dialog) it still plays on `core.model_name`. See [Solo and Orchestra](Features.md#solo-and-orchestra).
+   - `think: true` (optional, default `false`) lets the persona's model **think before answering**, wherever it speaks (solo, Ask-All, AI dialog); the summary and guests never think. The thinking is discarded, not shown, and the first character only arrives afterwards, often after half a minute or more. See [Letting a persona think](Features.md#letting-a-persona-think-think).
    - `defaults.featured: true` marks a persona as the default selection in the web UI.
+   - `--doctor` reports any other key at this level as unknown (typos such as `thinking:`).
 
 3. **Create locale files**
    - For each language you support, create a subfolder like `locales/en/`.

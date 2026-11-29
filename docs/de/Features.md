@@ -41,6 +41,22 @@ Zu wissen:
 - `--doctor` und `/healthz` prüfen jedes eingetragene Modell (`solo_model[PETER]`) — vorher also `ollama pull qwen3:15b`.
 - Ohne `model:` ändert sich nichts außer der Aufteilung der Startseite.
 
+### Denken einschalten (`think`)
+
+Reasoning-Modelle wie Qwen 3.x oder Gemma 4 können vor der Antwort nachdenken. Standardmäßig ist das bei allen Personas aus. Ein Ensemble kann es für eine Persona einschalten, mit `think: true` in `personas_base.yaml`:
+
+```yaml
+  - name: PETER
+    model: "qwen3.8:27b"
+    think: true
+```
+
+- **Gilt überall, wo PETER spricht:** solo, in Ask-All und im AI-Dialog, also auch auf dem gemeinsamen Modell. Das Ask-All-Fazit und der Gast denken nie.
+- **Das Denken wird verworfen**, nicht angezeigt. Man sieht nur die Antwort.
+- **Wartezeit:** Das erste Zeichen kommt erst nach dem Denken, bei einem dichten 27B-Modell mit Anteil im Arbeitsspeicher gern nach einer halben Minute und mehr. Die App bricht dabei nichts ab. Ein Reverse-Proxy (nginx: 60 s), ein MCP-Client oder ein eigener HTTP-Client kann es aber tun; dann dort den Lese-Timeout erhöhen.
+- **Modell kann nicht denken:** Ollama weist die Anfrage ab. Im Chat steht dann, welche Persona und welches Modell betroffen sind und was zu tun ist. `--doctor`, `/healthz` und das Startlog warnen schon vorher (`think[PETER]`).
+- Ohne `think:` ändert sich nichts.
+
 ## Persona-Ensembles
 
 Ein Ensemble bündelt Personas mit ihren System-Prompts, LLM-Optionen (Temperatur, `repeat_penalty`, `num_ctx`) und Avataren. Welches beim Start geladen wird, bestimmt `--ensemble` / `-e`. Drei Ensembles liegen im Repo:

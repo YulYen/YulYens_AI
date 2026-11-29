@@ -15,6 +15,10 @@ personas:
   # läuft ein Teil auf der CPU, das kostet bei einem dichten Modell spürbar
   # mehr Tempo als beim MoE gemma4:26b. Dann num_ctx auf 8192 senken oder eine
   # kleinere Quantisierung ziehen.
+  #
+  # `think: true` (#106) bekommt das Team bewusst noch nicht: Ob Qwen mit
+  # Denken besser codet, misst erst das Lab. Es kostet Wartezeit, das erste
+  # Zeichen kommt erst nach dem Denken.
   - name: ADA
     model: "qwen3.8:27b"
     llm_options:

@@ -85,6 +85,10 @@ def _parse_persona_files(
             "llm_options": base_persona.get("llm_options", {}),
             # Solo-Modell (#85): nur fürs Gespräch zu zweit. Leer = Default.
             "model": str(base_persona.get("model") or "").strip() or None,
+            # Denken (#106): nur ein echtes ``true`` schaltet es ein — dieselbe
+            # Strenge wie im Schema (``StrictBool``), damit Prüfung und Lader
+            # nie verschieden urteilen.
+            "think": base_persona.get("think") is True,
         }
 
         defaults = base_persona.get("defaults")
@@ -123,6 +127,20 @@ def get_model(name: str) -> str | None:
     for persona in _load_system_prompts():
         if persona["name"].lower() == name.lower():
             return persona.get("model")
+    raise ValueError(f"Persona '{name}' not found.")
+
+
+def get_think(name: str) -> bool:
+    """Darf das Modell für diese Persona denken (#106)? Default ``False``.
+
+    Gilt überall, wo die Persona spricht — Solo, Ask-All, AI-Dialog —, also
+    unabhängig vom Modell, auf dem sie gerade spielt. Das Fazit fragt hier nie
+    nach: es läuft als Gast und denkt nie. Das Denken selbst wird verworfen,
+    der Streamer liest weiter nur ``message.content``.
+    """
+    for persona in _load_system_prompts():
+        if persona["name"].lower() == name.lower():
+            return bool(persona.get("think"))
     raise ValueError(f"Persona '{name}' not found.")
 
 

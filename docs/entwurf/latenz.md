@@ -7,14 +7,79 @@ Die **Stoppuhr** (#42), mit der das gemessen wird, und ihre Läufe leben seit
 Ihre Regel gilt weiter: verglichen werden erstes ausgeliefertes Zeichen und
 Zeichen/s, nie die Gesamtdauer.
 
-## Kein Modell denkt hier (#78)
+## Kein Modell denkt hier (#78) — außer eine Persona will es (#106)
 
 Reasoning-Modelle (Qwen 3.x, Gemma 4) schicken ihre Überlegung in
 `message.thinking` voraus, der Streamer liest nur `message.content`. Das erste
 ausgelieferte Zeichen käme also erst nach dem Nachdenken, und nichts davon wäre
 zu sehen. `OllamaLLMCore` schickt deshalb bei **jeder** Anfrage `think=False`.
-Einen Schalter gibt es bewusst nicht — wer das Denken zeigen will, muss zuerst
-den Streamer `thinking` lesen lassen.
+
+> **Hinweis 2026-11-29 (#106):** Bis hierher stand: „Einen Schalter gibt es
+> bewusst nicht." Das stimmt nicht mehr. Die Regel lautet jetzt:
+
+- **Default aus.** Wer nichts setzt, schickt weiter `think=False` an jedes
+  Modell; der Test aus #78 (`test_every_model_is_asked_not_to_think`) gilt
+  unverändert.
+- **An nur pro Persona**, mit `think: true` in `personas_base.yaml` neben
+  `model:`. Nicht in `core`, weil es am Modell hängt und ein Ensemble es so
+  ohne Config-Eingriff setzen kann — das Lab schaltet es über eine Kopie des
+  Ensembles, wie `num_ctx`.
+- **Gilt überall, wo die Persona spricht:** Solo, Ask-All, AI-Dialog — also
+  auch auf `core.model_name`, nicht nur auf dem Solo-Modell. **Nie** denken
+  Warm-up (soll nur laden), Karl, Fazit und Gast; das Fazit läuft als Gast
+  (`get_streamer_for_guest`), Karl ruft den Kern ohne `think`.
+- **Das Denken wird verworfen.** Der Streamer liest weiter nur
+  `message.content`, die Denk-Chunks laufen leer durch. `t_first_ms` zählt
+  deshalb seit #106 ab dem ersten *Antwort*-Chunk, nicht ab dem ersten Chunk —
+  sonst stünde in der Statuszeile die Zeit bis zum ersten Denk-Chunk. Wer das
+  Denken *zeigen* will: #107.
+- **Der Preis ist bewusst in Kauf genommen:** Das erste Zeichen kommt erst nach
+  dem Denken, bei einem dichten 27B mit RAM-Anteil gern eine halbe Minute und
+  mehr. Der Holdback (#51) kommt danach noch obendrauf.
+- **`think` geht nur mit, wenn es gesetzt ist.** Der Streamer ruft
+  `stream_chat(…, think=True)` nur für eine denkende Persona, sonst ohne das
+  Argument. Grund: Kerne mit der Signatur von vor #106 (Testkerne hier,
+  Messkerne im Lab) laufen so unverändert weiter.
+
+**Modell ohne Denkfähigkeit.** Ollama weist `think=True` ab, bevor es das Modell
+lädt (HTTP 400, `"<modell>" does not support thinking`). Entschieden wird das
+anhand derselben Fähigkeitsliste, die `/api/show` meldet. Die Liste belegt aber
+nicht, was ein Modell *tut*: Das QAT-Gemma denkt, ohne es zu melden (siehe
+unten). Deshalb wird nichts vorab verboten, sondern die Abweisung verständlich
+gemacht:
+
+- **Im Chat** steht statt `LLM_ERROR_MESSAGE` allein
+  `think_unsupported_message(persona, modell)`. Der Text beginnt mit
+  `LLM_ERROR_MESSAGE`, bleibt per `startswith` als Fehler erkennbar und nennt
+  danach Persona, Modell und die Abhilfe. Erkannt wird die Abweisung nur am
+  Text der Meldung: `ollama.ResponseError` hat keinen eigenen Typ dafür.
+- **`--doctor` und `/healthz`** zeigen je denkender Persona und Modell eine
+  Zeile `think[LEAH]`. Das ist eine WARNING, wenn `/api/show` kein `thinking`
+  meldet, sonst ein INFO.
+- **Der Start** schreibt dieselbe Prüfung ins Log (`[THINK] …`), in einem
+  Daemon-Thread, damit ein langsames Ollama den Start nicht aufhält.
+- Ohne `think: true` stellt keine dieser Prüfungen eine einzige Anfrage.
+
+**Wartezeit ohne Abbruch (geprüft 2026-11-29).** 30 bis 60 s Stille vor dem
+ersten Zeichen bricht keine Schicht dieses Repos ab:
+
+| Schicht | Timeout |
+|---|---|
+| Ollama-Client (`ollama` 0.6.x, httpx) | keiner (`timeout=None`) |
+| WebUI-Stream (Gradio-Generator) | keiner; Gradio hält die Verbindung per Heartbeat |
+| Terminal | keiner |
+| `/ask` (FastAPI, uvicorn) | keiner serverseitig; `timeout_keep_alive` gilt nur zwischen Anfragen |
+| `/v1`, nicht streamend | keiner serverseitig |
+| `/v1`, streamend | keiner; der erste SSE-Chunk (`role`) geht sofort raus, dann ist es still bis zur Antwort |
+| Mail-Adapter | keiner; IMAP bleibt während der Antwort offen (`imaplib` ohne Socket-Timeout), SMTP öffnet erst danach |
+| MCP-Server | keiner serverseitig (`anyio.to_thread`) |
+
+Abbrechen kann nur die **Gegenseite**: der Lese-Timeout eines HTTP-Clients
+(das OpenAI-SDK wartet von sich aus 600 s), ein Reverse-Proxy vor der WebUI
+oder der API (nginx `proxy_read_timeout` 60 s) und der Anfrage-Timeout des
+MCP-Clients (das TypeScript-SDK bricht nach 60 s ab). Gerade `ask_all` über MCP
+summiert vier denkende Antworten. Das ist Betreiber-Konfiguration und steht
+deshalb im Changelog, nicht im Code.
 
 **Warum an jedes Modell, nicht nur an die mit der Fähigkeit (2026-11-15).**
 Bis dahin fragte der Kern je Modell `show().capabilities` und schickte

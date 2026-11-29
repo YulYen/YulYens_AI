@@ -77,6 +77,30 @@ def _render_prompt_trace(
 # kopieren.
 LLM_ERROR_MESSAGE = "[ERROR] LLM is not responding correctly."
 
+
+def think_unsupported_message(persona: str, model: str) -> str:
+    """Was im Chat steht, wenn Ollama ``think=True`` abweist (#106).
+
+    Beginnt mit :data:`LLM_ERROR_MESSAGE`, damit ein Verbraucher, der auf den
+    Fehlerfall prüft, ihn weiter per ``startswith`` erkennt — und nennt
+    danach, *was* zu tun ist, statt den Betreiber ins Log zu schicken.
+    """
+    return (
+        f"{LLM_ERROR_MESSAGE} Model '{model}' does not accept thinking — "
+        f"set 'think: false' for {persona} in personas_base.yaml."
+    )
+
+
+def _is_think_rejection(exc: BaseException) -> bool:
+    """Weist Ollama das Denken ab? Erkennbar nur am Text der Meldung.
+
+    Ollama prüft die Fähigkeit vor dem Laden und antwortet mit HTTP 400 und
+    ``"<modell>" does not support thinking``. Einen eigenen Fehlertyp dafür
+    gibt es nicht; ``ollama.ResponseError`` trägt nur Text und Status.
+    """
+    return "does not support thinking" in str(exc).lower()
+
+
 # Number of trailing characters held back while streaming so that a PII or
 # secret pattern split across token boundaries is still detected before any
 # part of it reaches the user. Best-effort: patterns longer than this window
@@ -263,8 +287,12 @@ class YulYenStreamingProvider:
         llm_core: LLMCore | None = None,
         store: ConversationStore | None = None,
         jsonl_log: bool = False,
+        think: bool = False,
     ) -> None:
         self.model_name = model_name
+        # Darf das Modell denken (#106)? Nur der Persona-Streamer setzt es,
+        # Gast und Fazit nie. Das Denken wird verworfen, siehe ``stream()``.
+        self.think = bool(think)
         self.keep_alive = keep_alive
         self.persona = persona
         self.persona_prompt = persona_prompt
@@ -513,12 +541,17 @@ class YulYenStreamingProvider:
 
             self._log_generation_start(messages, options)
 
-            # Delegate to the LLM core
+            # Delegate to the LLM core. `think` geht nur mit, wenn es gesetzt
+            # ist (#106): ein Kern mit der Signatur von vor #106 — Testkerne
+            # hier, Messkerne im Lab — läuft so ohne Änderung weiter, und
+            # ``OllamaLLMCore`` schickt ohne das Argument ``think=False``.
+            think_kwargs: dict[str, bool] = {"think": True} if self.think else {}
             stream_obj = self._llm_core.stream_chat(
                 model_name=self.model_name,
                 messages=messages,
                 options=options,
                 keep_alive=self.keep_alive,
+                **think_kwargs,
             )
 
             log_raw_chunks = _log_flag("log_raw_chunks")
@@ -529,11 +562,15 @@ class YulYenStreamingProvider:
                 for chunk in stream_obj:
                     if log_raw_chunks:
                         logging.debug("[RAW CHUNK] %r", chunk)
-                    if first_token_time is None:
-                        first_token_time = time.time()
+                    # Denk-Chunks (#106) tragen ``thinking`` und ein leeres
+                    # ``content`` — sie laufen hier leer durch, das Denken
+                    # wird verworfen. Deshalb misst das erste Zeichen erst
+                    # beim ersten *Antwort*-Chunk, nicht beim ersten Chunk.
                     token = chunk.get("message", {}).get("content", "")
                     if not token:
                         continue
+                    if first_token_time is None:
+                        first_token_time = time.time()
                     token_count += 1
                     # Aufgezeichnet wird, was der Moderator freigibt — nicht der
                     # rohe Token. Sonst steht im Store (und im JSONL-Mitschnitt)
@@ -572,9 +609,10 @@ class YulYenStreamingProvider:
                 tokens=token_count, t_first_ms=t_first_ms, t_total_ms=t_total_ms
             )
             logging.info(
-                "model %s options: %s t_first_ms: %s t_total_ms: %s",
+                "model %s options: %s think: %s t_first_ms: %s t_total_ms: %s",
                 self.model_name,
                 options,
+                self.think,
                 t_first_ms,
                 t_total_ms,
             )
@@ -600,9 +638,24 @@ class YulYenStreamingProvider:
                 except Exception as exc:
                     logging.warning("Unable to log LLM output: %s", exc)
 
-        except Exception:
+        except Exception as exc:
             # Robustness boundary: whatever the backend throws, the UI gets a
             # readable error instead of a stacktrace; details go to the log.
+            if self.think and _is_think_rejection(exc):
+                # Kein Stacktrace: das ist ein Konfigurationsfehler, und die
+                # Meldung sagt schon alles (#106).
+                logging.error(
+                    "[THINK] Ollama weist das Denken ab: persona=%s model=%s "
+                    "(%s) — 'think: true' in personas_base.yaml entfernen "
+                    "oder ein Modell mit Denkfähigkeit eintragen.",
+                    self.persona,
+                    self.model_name,
+                    exc,
+                )
+                err = think_unsupported_message(self.persona, self.model_name)
+                self._append_jsonl("assistant", err)
+                yield err
+                return
             logging.exception(
                 "stream() failed persona=%s model=%s", self.persona, self.model_name
             )
