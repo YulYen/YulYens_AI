@@ -30,6 +30,7 @@ class DummyLLMCore(LLMCore):
         messages: list[dict[str, Any]],
         options: dict[str, Any] | None = None,
         keep_alive: int = 600,
+        think: bool = False,
     ) -> Iterable[dict[str, Any]]:
         """
         Returns exactly one response chunk that mirrors the user input.
@@ -38,6 +39,7 @@ class DummyLLMCore(LLMCore):
         :param messages: List of messages; mirrors the last user message.
         :param options: Ignored.
         :param keep_alive: Ignored.
+        :param think: Ignored — the dummy has nothing to think about.
         :returns: Iterator with exactly one element.
         """
         # Find the last user message

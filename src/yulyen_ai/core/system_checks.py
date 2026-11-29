@@ -338,6 +338,112 @@ def _solo_models(default_model: str) -> dict[str, str]:
     }
 
 
+def _thinking_personas(default_model: str) -> dict[str, list[str]]:
+    """Persona mit ``think: true`` → die Modelle, auf denen sie spricht (#106).
+
+    Das eigene Solo-Modell (#85) und das gemeinsame des Orchesters — ``think``
+    gilt auf beiden. Ohne lesbares Ensemble leer, wie bei :func:`_solo_models`.
+    """
+    from yulyen_ai.config import personas
+
+    try:
+        names = [n for n in personas.get_all_persona_names() if personas.get_think(n)]
+        solo = {name: personas.get_model(name) for name in names}
+    except Exception:  # noqa: BLE001 — Diagnose darf nicht selbst abbrechen
+        logging.debug("think-Personas nicht lesbar", exc_info=True)
+        return {}
+    result: dict[str, list[str]] = {}
+    for name in names:
+        models = [m for m in (solo.get(name), default_model) if m]
+        result[name] = list(dict.fromkeys(models))  # Reihenfolge, ohne Doppel
+    return result
+
+
+def _model_capabilities(
+    base: str, model_name: str, timeout: float = 2.0
+) -> list[str] | None:
+    """Was ``/api/show`` über das Modell meldet — ``None``, wenn es nichts sagt."""
+    try:
+        resp = requests.post(
+            f"{base}/api/show", json={"model": model_name}, timeout=timeout
+        )
+        resp.raise_for_status()
+        caps = (resp.json() or {}).get("capabilities")
+    except (requests.RequestException, ValueError, AttributeError):
+        return None
+    if not isinstance(caps, list):
+        return None
+    return [str(c) for c in caps]
+
+
+def check_think_support(
+    ollama_url: str, persona: str, model_name: str, timeout: float = 2.0
+) -> CheckResult:
+    """Wird Ollama ``think=True`` für dieses Modell annehmen (#106)?
+
+    **Kein Verbot, nur eine Vorwarnung.** Ollama entscheidet über die Abweisung
+    anhand derselben Fähigkeitsliste, die ``/api/show`` meldet — fehlt dort
+    ``thinking``, kommt im Chat statt einer Antwort die Fehlermeldung. Was ein
+    Modell *tut*, belegt die Liste dagegen nicht (Googles QAT-Gemma denkt, ohne
+    es zu melden, #78). Deshalb bleibt die Anfrage erlaubt; der Check sagt
+    nur vorher, mit Persona und Modell, was der Chat sonst erst danach sagt.
+    """
+    name = f"think[{persona}]"
+    caps = _model_capabilities(_ollama_base(ollama_url), model_name, timeout)
+    if caps is None:
+        return CheckResult(name, True, INFO, f"{model_name}: capabilities unknown")
+    if "thinking" in caps:
+        return CheckResult(
+            name,
+            True,
+            INFO,
+            f"{model_name} thinks — first character only after the thinking",
+        )
+    return CheckResult(
+        name,
+        False,
+        WARNING,
+        f"think: true, but {model_name} reports no 'thinking' capability — "
+        "Ollama will likely reject the request",
+    )
+
+
+def think_checks(cfg) -> list[CheckResult]:
+    """Alle ``think``-Checks (#106) — leer, solange keine Persona denkt.
+
+    Leer heißt auch: keine einzige Anfrage an Ollama. Wer ``think`` nicht
+    setzt, merkt von diesem Check nichts.
+    """
+    core = getattr(cfg, "core", {}) or {}
+    backend = str(core.get("backend", "ollama") or "ollama").strip().lower()
+    if backend != "ollama":
+        return []
+    url = core.get("ollama_url", "")
+    return [
+        check_think_support(url, persona, model)
+        for persona, models in _thinking_personas(core.get("model_name", "")).items()
+        for model in models
+    ]
+
+
+def log_think_checks(cfg) -> None:
+    """Der Start meldet eine absehbare Abweisung im Log (#106).
+
+    Läuft in ``launch.py`` in einem Daemon-Thread, damit ein langsames
+    Ollama den Start nicht aufhält. Wirft nie.
+    """
+    try:
+        results = think_checks(cfg)
+    except Exception:  # noqa: BLE001 — eine Diagnose stoppt nie den Start
+        logging.debug("think-Check fehlgeschlagen", exc_info=True)
+        return
+    for result in results:
+        if result.ok:
+            logging.info("[THINK] %s: %s", result.name, result.detail)
+        else:
+            logging.warning("[THINK] %s: %s", result.name, result.detail)
+
+
 def run_checks(cfg, *, include_vram: bool = True) -> list[CheckResult]:
     """Run every applicable check for the given Config and return the results."""
     results: list[CheckResult] = []
@@ -362,6 +468,7 @@ def run_checks(cfg, *, include_vram: bool = True) -> list[CheckResult]:
                         f"solo_model[{persona}]", check.ok, check.severity, check.detail
                     )
                 )
+            results.extend(think_checks(cfg))
         else:
             results.append(
                 CheckResult(

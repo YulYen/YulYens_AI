@@ -159,6 +159,15 @@ def main():
             target=factory.warm_up_model, name="ModelWarmUp", daemon=True
         ).start()
 
+    # Denkende Personas (#106): eine absehbare Abweisung durch Ollama gleich
+    # beim Start melden, mit Persona und Modell — nicht erst im Chat. Ohne
+    # `think: true` stellt der Thread keine einzige Anfrage.
+    from yulyen_ai.core.system_checks import log_think_checks
+
+    threading.Thread(
+        target=log_think_checks, args=(cfg,), name="ThinkCheck", daemon=True
+    ).start()
+
     # RSS-Cache im Hintergrund füllen (#73). Bewusst hier und nicht in der
     # Factory: ein Test oder ein `--doctor`-Lauf baut die Factory auch, soll
     # aber nie ins Netz greifen. Der erste Lauf passiert sofort, danach im

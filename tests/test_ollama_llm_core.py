@@ -194,3 +194,24 @@ def test_the_server_is_not_asked_what_the_model_can(showing_core) -> None:
     core.stream_chat("qwen3.8:27b", [{"role": "user", "content": "hi"}])
 
     assert client.shown == []
+
+
+# ---- think pro Persona (#106) ----------------------------------------------
+
+
+def test_stream_chat_forwards_think_when_asked(showing_core) -> None:
+    """Nur eine Persona mit ``think: true`` fragt so — dann geht True raus."""
+    core, client = showing_core
+
+    core.stream_chat("qwen3.8:27b", [{"role": "user", "content": "hi"}], think=True)
+
+    assert client.calls[-1]["think"] is True
+
+
+def test_warm_up_never_thinks(showing_core) -> None:
+    """Der Warm-up soll nur laden; er kennt kein ``think``-Argument."""
+    core, client = showing_core
+
+    core.warm_up("qwen3.8:27b")
+
+    assert client.calls[-1]["think"] is False

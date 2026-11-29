@@ -88,6 +88,24 @@ in them turns out to be wrong, it gets corrected in a later entry.
   stay on `core.model_name`. For the whole team on Qwen, set
   `core.model_name: "qwen3.8:27b"` or switch via the advanced option. The model
   is dense and about 18 GB, so on a 16 GB card expect slower answers.
+- **`think: true` per persona** in `personas_base.yaml`, next to `model:`: lets
+  a reasoning model (Qwen 3.x, Gemma 4) think before it answers, wherever that
+  persona speaks (solo, Ask-All, AI dialogue). The Ask-All summary, guests,
+  the context summarizer (Karl) and the warm-up never think. **The default is
+  unchanged** (`false`): without the key nothing changes, so this is not a
+  breaking change. The thinking itself is discarded, not shown. **Expect a
+  wait:** the first character only arrives after the thinking, often half a
+  minute or more for a dense 27B model partly in system RAM. Nothing in the
+  app times out during that pause, but a reverse proxy (nginx: 60 s by
+  default), an MCP client (often 60 s) or your own HTTP client may, so raise
+  its read timeout. If the model cannot think, Ollama rejects the request: the
+  chat then names the persona, the model and the fix, and `--doctor`,
+  `/healthz` and the start log warn beforehand (`think[PERSONA]`).
+- **`--doctor` and `/healthz` now report unknown keys per persona in
+  `personas_base.yaml`**, as they already do for `config.yaml` — so a typo
+  like `thinking: true` no longer passes silently. An ensemble of your own
+  with extra keys there shows up as a warning (`/healthz`: `degraded`);
+  nothing else changes, the start still runs.
 
 ### Removed
 

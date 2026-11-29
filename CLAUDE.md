@@ -243,6 +243,8 @@ meist ein Fehler, der genau so passiert ist — steht in der verlinkten Datei.
   was der Moderator freigibt, nicht der Rohtoken.
 - Der Moderator prüft nur ein Fenster um die Freigabegrenze — nie wieder alles
   Bisherige pro Token (war quadratisch).
+- **`think` nur pro Persona, Default aus (#106)** — Warm-up, Karl, Fazit und
+  Gast denken nie, das Denken wird verworfen; `think` geht nur mit, wenn gesetzt.
 
 ### Ablage der Gespräche → [ablage-und-anmeldung.md](docs/entwurf/ablage-und-anmeldung.md)
 

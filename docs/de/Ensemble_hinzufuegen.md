@@ -26,7 +26,9 @@ Alle Ensembles liegen im Verzeichnis [`ensembles/`](../../ensembles). Ein Ensemb
    - `name` muss eindeutig sein und dient gleichzeitig als Schlüssel für Bilder.
    - `llm_options` überschreibt globale Einstellungen wie Temperatur, Seed oder `num_ctx`.
    - `model` (optional) gibt der Persona ein **eigenes Modell fürs Solo**, also für das Gespräch zu zweit. Im Orchester (Ask-All, AI-Dialog) spielt sie trotzdem auf `core.model_name`. Siehe [Solo und Orchester](Features.md#solo-und-orchester).
+   - `think: true` (optional, Default `false`) lässt das Modell der Persona **vor der Antwort denken**, überall, wo sie spricht (Solo, Ask-All, AI-Dialog); Fazit und Gast denken nie. Das Denken wird verworfen, nicht angezeigt, und das erste Zeichen kommt erst danach, oft nach einer halben Minute und mehr. Siehe [Denken einschalten](Features.md#denken-einschalten-think).
    - `defaults.featured: true` markiert eine Persona für die Web-UI als Startauswahl.
+   - Andere Keys auf dieser Ebene meldet `--doctor` als unbekannt (Tippfehler wie `thinking:`).
 
 3. **Sprachdateien erstellen**
    - Erzeuge für jede unterstützte Sprache einen Unterordner, z. B. `locales/de/`.
