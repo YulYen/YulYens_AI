@@ -60,7 +60,7 @@ Fünf Verträge, jeder mit einem Grund:
 |---|---|
 | Der Guard hängt an nichts außer der Config | Er wird von Wiki, RSS, Streamer und API gerufen. Eine Regel, die ihren Aufrufer kennt, ist keine Regel mehr |
 | Die Konfiguration kennt niemanden | Sonst wird jeder Start eine Frage der Import-Reihenfolge |
-| Oberflächen liegen oben | Drei benannte Ausnahmen: die AppFactory *baut* UI, WebUI und One-Shot-Provider |
+| Oberflächen liegen oben | Drei benannte Ausnahmen: die AppFactory *baut* UI, WebUI und API-Provider |
 | Wiki weiß nichts von RSS (und umgekehrt) | Zwei Kontextquellen; sonst wandert die Guard-Regel der einen in die andere und gilt bald nur halb |
 
 **Bewusst `forbidden`-Verträge statt strenger Schichtung.** Die echten

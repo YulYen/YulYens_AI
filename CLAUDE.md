@@ -131,7 +131,7 @@ faster-whisper (STT). Versionen und Pins: `requirements.txt`,
 | `src/yulyen_ai/core/` | LLM-Abstraktion, Streamer + Moderator, Orchestrator (Ask-All), Fazit, AppFactory, Kontext-Kanäle, Karl |
 | `src/yulyen_ai/config/` | Config-Singleton, Ensemble-Loader, pydantic-Schema, i18n |
 | `src/yulyen_ai/ui/` | WebUI (aufgeteilt in Layout/Format/Chat/Ask-All/Features/Events), Terminal, Sitzung, Feedback, Verlauf, Self-Talk |
-| `src/yulyen_ai/api/` | FastAPI (`/ask`, `/health`, `/healthz`) + OpenAI-kompatibles `/v1` |
+| `src/yulyen_ai/api/` | FastAPI: OpenAI-kompatibles `/v1` (einziger Frage-Weg über HTTP), `/health`, `/healthz` |
 | `src/yulyen_ai/security/tinyguard.py` | BasicGuard: benannte Regeln für Eingang, Kontext und Ausgang |
 | `src/yulyen_ai/wiki/`, `src/yulyen_ai/rss/` | die zwei Kontextquellen |
 | `src/yulyen_ai/storage/`, `src/yulyen_ai/auth/` | Gesprächs-Ablage (SQLite) und Identitäts-Naht |

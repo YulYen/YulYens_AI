@@ -33,7 +33,7 @@ Dann antwortet PETER **solo mit Qwen** und **im Orchester mit dem gemeinsamen Mo
 
 Zu wissen:
 
-- **Ein Solo ist jeder Weg, der genau eine Persona fragt**: Chat in Web und Terminal, One-Shot-API, OpenAI-kompatibles `/v1` (`model` = Persona-Name) und der Mail-Adapter. Alle nehmen das eigene Modell.
+- **Ein Solo ist jeder Weg, der genau eine Persona fragt**: Chat in Web und Terminal, OpenAI-kompatibles `/v1` (`model` = Persona-Name) und der Mail-Adapter. Alle nehmen das eigene Modell.
 - **Der Gast** spielt solo, aber immer auf dem gemeinsamen Modell.
 - **Ladezeit:** Wechselt man zwischen einer Solo-Persona mit eigenem Modell und dem Orchester, muss Ollama unter Umständen erst das andere Modell laden — die erste Antwort dauert dann länger. Das ist kein Fehler.
 - **Profi-Option** (Web-UI, „Erweitert"): Der Modellwechsel dort ändert das gemeinsame Modell bis zum Neustart, auch gegenüber einem `default_model:` des Ensembles. Eigene Modelle einzelner Personas bleiben, wie sie sind.
@@ -105,7 +105,7 @@ Zwei verschiedene Benutzeroberflächen stehen zur Verfügung, auswählbar über 
 - **Terminal-UI** – Konsolenbasierte Chat-Anwendung mit farbig hervorgehobenen Rollen (Nutzer/KI). Bei Start wird die gewünschte Persona per Menü ausgewählt. Nutzereingaben werden direkt in der Konsole eingegeben, und die KI-Antwort erscheint tokenweise gestreamt. Es gibt einfache Befehle wie `exit` zum Beenden und `clear` für einen neuen Chatverlauf.
 - **Web-UI** – Webbasierte Oberfläche (Gradio), die im Browser verfügbar ist. Sie bietet eine grafische Persona-Auswahl (mit Avatar-Bildern) und ein Chat-Fenster für die Unterhaltung. Die KI-Antwort wird hier live im Verlauf angezeigt, während sie generiert wird. Standardmäßig horcht sie nur auf `127.0.0.1`, ist also nur vom eigenen Rechner aus erreichbar; für den Zugriff aus dem Netz muss `ui.web.host` bewusst umgestellt werden (und dann bitte mit Anmeldung, siehe unten).
 
-Optional kann ein **Ask-All/Broadcast-Modus** aktiviert werden (`ui.experimental.broadcast_mode: true`). Dann lässt sich eine Frage an alle Personas richten – im Terminal über die Ask-All-Option im Startmenü, in der Web-UI über die Ask-All-Kachel. Im Terminal antworten die Personas nacheinander; in der Web-UI laufen sie **parallel** und erscheinen **live tokenweise gestreamt** als Markdown-Abschnitt pro Persona. Ein echter Zeitgewinn setzt allerdings voraus, dass Ollama parallel bedient (`OLLAMA_NUM_PARALLEL` ≥ Zahl der Personas) — sonst reiht es die Anfragen doch wieder auf. Zurückschalten lässt sich das mit `ui.experimental.broadcast_parallel: false`:
+Mit **Ask-All** (`ui.ask_all.enabled`, Standard: an) lässt sich eine Frage an alle Personas richten – im Terminal über die Ask-All-Option im Startmenü, in der Web-UI über die Ask-All-Kachel. Im Terminal antworten die Personas nacheinander; in der Web-UI laufen sie **parallel** und erscheinen **live tokenweise gestreamt** als Markdown-Abschnitt pro Persona. Ein echter Zeitgewinn setzt allerdings voraus, dass Ollama parallel bedient (`OLLAMA_NUM_PARALLEL` ≥ Zahl der Personas) — sonst reiht es die Anfragen doch wieder auf. Zurückschalten lässt sich das mit `ui.ask_all.parallel: false`:
 
 ![Ask-All: Alle vier Personas beantworten dieselbe Frage](../screenshot_ask_all.png)
 
@@ -164,13 +164,13 @@ So kann die KI-Antwort nicht nur gelesen, sondern unmittelbar auch als Audio aus
 
 Umgekehrt lässt sich in der Web-UI auch **sprechen** statt tippen: Mit `stt.enabled: true` und einem installierten `faster-whisper` (`pip install faster-whisper "av<19"`) erscheint ein Mikrofon neben dem Eingabefeld. Aufnehmen → stoppen → das Transkript wird an das Eingabefeld angehängt und lässt sich vor dem Absenden noch bearbeiten — die Erkennung ersetzt das Senden also nicht, sie füllt nur das Feld. Die erste Aufnahme lädt das Whisper-Modell (einmalig, inklusive Download) und dauert deshalb spürbar länger als die folgenden. Mit `stt.device: auto` (Standard) nutzt die Erkennung die Grafikkarte, sofern deren CUDA-Bibliotheken installiert sind, und weicht sonst von selbst auf den Prozessor aus; wer `cuda` ausdrücklich setzt, bekommt stattdessen den Fehler angezeigt. Größe und Sprache stehen unter `stt.model` und `stt.language`; Details in [src/yulyen_ai/stt/ReadMe.md](../../src/yulyen_ai/stt/ReadMe.md).
 
-## One-Shot API
+## Monitoring-Endpunkte
 
-Parallel zur UI kann das System auch über eine REST-API angesprochen werden (z. B. für Integrationen oder Tests). Ein FastAPI-Server stellt einen **`/ask`-Endpoint** bereit, über den per HTTP-POST einzelne Fragen gestellt werden können. Die Anfrage nimmt ein JSON entgegen (mit Feldern für die **Frage** und die gewünschte **Persona**) und liefert die KI-Antwort als JSON-Antwort zurück. Für das Monitoring existieren zwei Endpunkte: **`/health`** als schneller Liveness-Check und **`/healthz`** als Deep-Check, der Ollama-Erreichbarkeit, gepulltes Modell, spaCy, Kiwix und VRAM prüft (HTTP 503 bei kritischem Ausfall). Passt ein Mixture-of-Experts-Modell wie `gemma4:26b` nicht ganz in den freien VRAM, ist das nur ein Hinweis, keine Warnung — ein Teil darf im Arbeitsspeicher liegen. Dieselben Prüfungen laufen auch per CLI über `python -m yulyen_ai --doctor` als farbiger Preflight-Report. Diese API ermöglicht es, die KI-Funktionalität in externe Anwendungen einzubinden oder automatisiert zu nutzen.
+Neben der UI läuft ein FastAPI-Server. Fragen nimmt er über das OpenAI-kompatible `/v1` entgegen (nächster Abschnitt); das frühere `POST /ask` gibt es seit 4.0 nicht mehr. Für das Monitoring existieren zwei Endpunkte: **`/health`** als schneller Liveness-Check und **`/healthz`** als Deep-Check, der Ollama-Erreichbarkeit, gepulltes Modell, spaCy, Kiwix und VRAM prüft (HTTP 503 bei kritischem Ausfall). Passt ein Mixture-of-Experts-Modell wie `gemma4:26b` nicht ganz in den freien VRAM, ist das nur ein Hinweis, keine Warnung — ein Teil darf im Arbeitsspeicher liegen. Dieselben Prüfungen laufen auch per CLI über `python -m yulyen_ai --doctor` als farbiger Preflight-Report.
 
 ## OpenAI-kompatible API
 
-Zusätzlich sprechen die Personas das **OpenAI-Protokoll**. Damit lässt sich jeder
+Über HTTP sprechen die Personas das **OpenAI-Protokoll**. Damit lässt sich jeder
 Client benutzen, der mit OpenAI reden kann — Open WebUI, Handy-Apps,
 Editor-Plugins — nur eben mit LEAH, DORIS, PETER und POPCORN statt mit einem
 Cloud-Modell. Anders als rohes Ollama läuft dabei alles durch Guard,
@@ -231,7 +231,7 @@ Zu wissen:
 
 ## E-Mail-Adapter für Personas
 
-Optional kann ein schlanker **E-Mail-Adapter** aktiviert werden (`email_adapter.enabled: true`). Er ruft regelmäßig neue Nachrichten aus einem konfigurierten IMAP-Postfach ab, ordnet Empfängeradressen über `email_adapter.address_persona_map` einer Persona zu und beantwortet die Anfrage mit derselben One-Shot-Logik, die auch die HTTP-API nutzt. Die Antwort wird per SMTP an den ursprünglichen Absender zurückgesendet.
+Optional kann ein schlanker **E-Mail-Adapter** aktiviert werden (`email_adapter.enabled: true`). Er ruft regelmäßig neue Nachrichten aus einem konfigurierten IMAP-Postfach ab, ordnet Empfängeradressen über `email_adapter.address_persona_map` einer Persona zu und beantwortet die Anfrage über denselben Einzelfrage-Weg wie der MCP-Server. Die Antwort wird per SMTP an den ursprünglichen Absender zurückgesendet.
 
 Das MVP verarbeitet einfache Text-E-Mails; HTML wird pragmatisch zu Text reduziert, Attachments werden ignoriert. **Antworten gehen an die `From`-Adresse** — ein `Reply-To` wird bewusst ignoriert, sonst könnte ein fremder Absender die Instanz dazu bringen, an Dritte zu schreiben. **Antworten bekommt nur, wer auf `email_adapter.allowed_senders` steht** (volle Adressen oder ganze Domains wie `@meine-domain.de`); die Liste ist Pflicht, sobald der Adapter eingeschaltet ist, und ohne sie startet er nicht. Automatische Mails (Abwesenheitsassistenten, Newsletter, Listen) werden erkannt und nicht beantwortet, und die eigenen Antworten sind als solche markiert (RFC 3834) — sonst schaukeln sich zwei Automaten gegenseitig hoch. Der übernommene Mailtext ist auf `max_body_chars` begrenzt. Um Mail-Loops und doppelte Antworten zu vermeiden, ignoriert der Adapter eigene System-/Persona-Adressen und verschiebt bearbeitete Nachrichten in den konfigurierten `processed_mailbox`-Ordner — **markiert wird vor dem Senden**, damit eine Mail nicht bei jedem Durchlauf erneut beantwortet wird, falls das Verschieben scheitert. Zugangsdaten gehören nicht in den Code: In `config.yaml` sind Platzhalter wie `env:YULYEN_MAIL_IMAP_PASSWORD` vorgesehen, die zur Laufzeit aus Umgebungsvariablen gelesen werden.
 
@@ -240,8 +240,8 @@ Das MVP verarbeitet einfache Text-E-Mails; HTML wird pragmatisch zu Text reduzie
 Ein **MCP-Server** stellt die Personas einem MCP-Client wie Claude Code als Werkzeuge zur Verfügung. Er ist opt-in: zuerst `pip install 'mcp>=2.3,<3'`, dann zum Beispiel `claude mcp add yulyen -- python <pfad>/scripts/mcp_server.py -e classic`. Der Client startet den Server selbst und spricht mit ihm über stdin/stdout. Es gibt drei Werkzeuge:
 
 - **`list_personas`** nennt jede Persona mit ihrer Kurzbeschreibung.
-- **`ask_persona(persona, question)`** fragt eine Persona und liefert ihre Antwort, über denselben Weg wie `/ask`: Guard auf Frage und Antwort, Wiki-Kontext, das eigene Solo-Modell der Persona. Jeder Aufruf ist ein neues Gespräch ohne Erinnerung an frühere Aufrufe. In der Gesprächs-Ablage steht es unter dem Kanal `mcp`.
-- **`ask_all(question)`** fragt alle Personas dasselbe und liefert Name → Antwort. Das Wiki wird einmal für alle abgefragt. Wie jede Ask-All-Runde wird das nicht aufgezeichnet, und `ui.experimental.broadcast_mode: false` schaltet es auch hier ab.
+- **`ask_persona(persona, question)`** fragt eine Persona und liefert ihre Antwort, über denselben Weg wie der Mail-Adapter: Guard auf Frage und Antwort, Wiki-Kontext, das eigene Solo-Modell der Persona. Jeder Aufruf ist ein neues Gespräch ohne Erinnerung an frühere Aufrufe. In der Gesprächs-Ablage steht es unter dem Kanal `mcp`.
+- **`ask_all(question)`** fragt alle Personas dasselbe und liefert Name → Antwort. Das Wiki wird einmal für alle abgefragt. Wie jede Ask-All-Runde wird das nicht aufgezeichnet, und `ui.ask_all.enabled: false` schaltet es auch hier ab.
 
 Der Server zeichnet auch dann auf, wenn die Web-UI ohne Anmeldung nichts aufzeichnen würde. Er ist ein lokaler Kanal mit einem Nutzer, wie Terminal und API; seine Gespräche gehören `local`. Protokolliert wird nur in die Datei unter `logs/`, nicht auf die Konsole, denn die gehört dem Client.
 

@@ -10,9 +10,21 @@ from yulyen_ai.config.config_singleton import Config
 from yulyen_ai.core.factory import AppFactory
 
 
+def pytest_collection_finish(session):
+    """Was beim Einsammeln entsteht, gehört keinem Test.
+
+    Ein Modul, das beim Import einen Guard baut (`test_security.py`:
+    `G = BasicGuard(…)`), legt über `_load_texts` den Config-Singleton an —
+    vor jeder Fixture, also ohne Ensemble. Bis 4.0 räumte das zufällig der
+    `client`-Reset der alphabetisch ersten Testdatei weg; als die umbenannt
+    wurde, fielen zehn Tests in anderen Modulen.
+    """
+    Config.reset_instance()
+
+
 @pytest.fixture(scope="function")
 def client():
-    """TestClient gegen `/ask` mit `DummyLLMCore`.
+    """TestClient gegen die HTTP-API (`/v1`, `/health`, `/healthz`) mit `DummyLLMCore`.
 
     Fragen ans echte Modell stellt dieses Repo nicht mehr: sie messen Modell
     und Prompt, nicht Code, und liegen seit 2026-11-26 im Lab.

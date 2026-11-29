@@ -110,24 +110,23 @@ def _greeting_text(cfg, bot, model: str | None = None) -> str:
     return tpl.format_map(values)
 
 
-def is_broadcast_enabled(config) -> bool:
-    """Return True when experimental broadcast/ask-all mode is enabled in the config."""
+def _ask_all_cfg(config) -> dict:
+    """The ``ui.ask_all`` block, or an empty dict when it is missing."""
     ui_cfg = getattr(config, "ui", {}) or {}
     try:
-        experimental_cfg = ui_cfg.get("experimental") or {}
+        return ui_cfg.get("ask_all") or {}
     except AttributeError:
-        experimental_cfg = getattr(ui_cfg, "experimental", {}) or {}
-    return bool(experimental_cfg.get("broadcast_mode"))
+        return getattr(ui_cfg, "ask_all", {}) or {}
+
+
+def is_broadcast_enabled(config) -> bool:
+    """Return True when ask-all (``ui.ask_all.enabled``) is switched on."""
+    return bool(_ask_all_cfg(config).get("enabled"))
 
 
 def is_broadcast_parallel(config) -> bool:
     """Return True when ask-all should stream all personas concurrently (default)."""
-    ui_cfg = getattr(config, "ui", {}) or {}
-    try:
-        experimental_cfg = ui_cfg.get("experimental") or {}
-    except AttributeError:
-        experimental_cfg = getattr(ui_cfg, "experimental", {}) or {}
-    return bool(experimental_cfg.get("broadcast_parallel", True))
+    return bool(_ask_all_cfg(config).get("parallel", True))
 
 
 def ensure_dir_exists(path: str | Path) -> None:

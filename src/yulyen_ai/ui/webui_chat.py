@@ -299,7 +299,7 @@ class ChatController:
 
         # Eine leere Eingabe ist keine Frage. Enter im leeren Feld schickte
         # sonst einen vollen Modelllauf los und legte ein Gespräch ohne Titel
-        # in die Ablage; Ask-All und `/ask` weisen sie ebenfalls ab.
+        # in die Ablage; Ask-All und `answer()` weisen sie ebenfalls ab.
         if not (user_input or "").strip():
             yield (
                 "",

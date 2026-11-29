@@ -493,7 +493,7 @@ class AppFactory:
             ) from exc
 
     def get_one_shot_provider(self):
-        """Builds the shared one-shot provider used by the API and adapters."""
+        """Builds the shared provider behind /v1, the mail adapter and the MCP server."""
         if self._one_shot_provider is None:
             from yulyen_ai.api.provider import AiApiProvider
 
@@ -503,7 +503,7 @@ class AppFactory:
         return self._one_shot_provider
 
     def get_api_provider(self):
-        """Only expose the one-shot provider to HTTP when enabled in YAML."""
+        """Only expose the provider to HTTP (/v1) when enabled in YAML."""
         if not bool(self._cfg.api["enabled"]):
             return None
         if self._api_provider is None:

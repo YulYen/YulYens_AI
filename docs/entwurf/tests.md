@@ -20,6 +20,13 @@ Die Kommandos stehen im `Makefile` (und in `CLAUDE.md`), die Fixtures in
   Playwright wird sauber übersprungen
 - spaCy-Modelle (`python -m spacy download de_core_news_lg`) schalten die
   Keyword-/Wiki-Tests frei; ohne Modell werden sie sauber geskippt
+- **Nach dem Einsammeln wird der Config-Singleton zurückgesetzt**
+  (`pytest_collection_finish` in `conftest.py`). Ein Modul, das beim Import
+  einen Guard baut, legt ihn sonst ohne Ensemble an, und der erste Test, der
+  nicht selbst zurücksetzt, erbt ihn. Bis 4.0 hielt das nur, weil die
+  alphabetisch erste Datei (`test_ai_via_api.py`) zufällig zurücksetzte —
+  beim Umbenennen fielen zehn Tests in zwei fremden Modulen. Grün einzeln, rot
+  in der Suite heißt: erst nach geteiltem Zustand suchen.
 
 ### Der Browser-Rauchtest prüft das, was in-process unsichtbar ist
 `tests/test_web_ui_wiring.py` baut die Oberfläche ohne Server und fängt

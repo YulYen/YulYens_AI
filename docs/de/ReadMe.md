@@ -47,8 +47,8 @@ siehe auch: [Features.md](Features.md)
 - **UI**:
   - `TerminalUI` für CLI
   - `WebUI` (Gradio) mit Persona-Auswahl & Avataren
-  - Optionaler Ask-All/Broadcast-Modus (per `ui.experimental.broadcast_mode`) über die Ask-All-Option im Terminal-Startmenü und die Ask-All-Kachel in der Web-UI — die Antworten werden tokenweise live gestreamt
-- **API**: FastAPI-Server (`/ask`-Endpoint für One-Shot-Fragen, `/health` als Liveness-Stub, `/healthz` als Deep-Check)
+  - Ask-All (`ui.ask_all.enabled`, abschaltbar) über die Ask-All-Option im Terminal-Startmenü und die Ask-All-Kachel in der Web-UI — die Antworten werden tokenweise live gestreamt
+- **API**: FastAPI-Server (OpenAI-kompatibles `/v1`, `/health` als Liveness-Stub, `/healthz` als Deep-Check)
 - **Kontext-Management**: bei langen Chats wird die History automatisch komprimiert — heuristisch (Standard) oder per LLM-Zusammenfassung („Karl", `context_management.strategy: "karl"`)
 - **E-Mail-Adapter**: optionaler IMAP/SMTP-Dienst, der eingehende Mails einer Persona zuordnet und beantwortet (Details in [Features.md](Features.md))
 - **Gesprächs-Ablage**: die Gespräche liegen in SQLite (`storage.path`), nicht in Logdateien — der Verlauf in der Web-UI liest von dort
@@ -313,17 +313,17 @@ Mitgeprüft wird auch die `config.yaml` selbst: unbekannte Schlüssel werden auf
   - Vorlesen (TTS): Der Button „Vorlesen 🔊" im Persona-Chat spielt die letzte Antwort mit der Piper-Stimme der Persona im Browser ab (im Browser statt über einen System-Player). Erscheint nur, wenn `pip install piper-tts` erfolgt ist und Stimmen im `voices/`-Ordner liegen; abschalten per `tts.features.web_read_aloud: false`. Setup: [src/yulyen_ai/tts/ReadMe.md](../../src/yulyen_ai/tts/ReadMe.md)
 
 - **Nur API (ohne UI)**
-  - `ui.type: null` setzen – die FastAPI läuft weiter und bedient `/ask`
+  - `ui.type: null` setzen – die FastAPI läuft weiter und bedient `/v1`
 
 - **API (FastAPI)**
   - Automatisch aktiv bei `api.enabled: true`
   - `GET /health` — schneller Liveness-Check (`{"status": "ok", "version": "…"}`)
   - `GET /healthz` — Deep-Check (Ollama, Modell, spaCy, Kiwix, VRAM); HTTP 503 bei kritischem Ausfall. Ist ein `api_key` gesetzt, verlangt auch dieser Endpunkt ihn; `/health` bleibt offen
-  - Beispielaufruf per `curl`:
+  - Fragen gehen über das OpenAI-kompatible `/v1` (`model` = Persona). Das frühere `POST /ask` gibt es seit 4.0 nicht mehr. Beispielaufruf per `curl`:
     ```bash
-    curl -X POST http://127.0.0.1:8013/ask \
+    curl http://127.0.0.1:8013/v1/chat/completions \
          -H "Content-Type: application/json" \
-         -d '{"question":"Wer hat die Relativitätstheorie entwickelt?", "persona":"LEAH"}'
+         -d '{"model": "LEAH", "messages": [{"role": "user", "content": "Wer hat die Relativitätstheorie entwickelt?"}]}'
     ```
 
 ---

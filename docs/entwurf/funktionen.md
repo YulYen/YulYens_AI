@@ -281,18 +281,25 @@ ein eigenes Ticket, kein Teil des Wrappers.
 - **`model` = Persona**, nicht LLM. `/v1/models` listet Personas; das echte Modell
   bleibt Serversache (`core.model_name`).
 - **`api.openai_compatible.api_key` gilt für alle Endpunkte außer `/health`**
-  — also `/ask`, `/v1` und seit #93 auch `/healthz`. Der Name sagt nur, wo die
+  — also `/v1` und seit #93 auch `/healthz`. Der Name sagt nur, wo die
   Option steht. Vorher hing `require_access` allein am
-  `/v1`-Router, während `/ask` auf demselben Port dieselbe Fähigkeit ohne
-  Schlüssel und ohne Rate-Limit anbot. Die Regel liegt in `check_api_access`,
-  die Fehler*form* bleibt pro Router verschieden (`/v1`: OpenAI, `/ask`:
-  FastAPI). Ein neuer Endpunkt, der ein LLM anspricht, gehört dort mit dran.
+  `/v1`-Router, während das damalige `/ask` auf demselben Port dieselbe
+  Fähigkeit ohne Schlüssel und ohne Rate-Limit anbot. Die Regel liegt in
+  `check_api_access`, die Fehler*form* bleibt pro Router verschieden (`/v1`:
+  OpenAI, `/healthz`: FastAPI). Ein neuer Endpunkt, der ein LLM anspricht,
+  gehört dort mit dran.
+- **Über HTTP gibt es genau einen Frage-Weg: `/v1`.** `POST /ask` ist mit 4.0
+  gegangen — es konnte nichts, was `/v1/chat/completions` nicht kann, und war
+  der zweite Ort, an dem Schlüssel und Limit stimmen mussten (die Lücke aus
+  #93). Der Einzelfrage-Weg dahinter, `AiApiProvider.answer()`, bleibt: Mail
+  und MCP gehen hindurch. Ein neuer Frage-Endpunkt wäre wieder ein zweiter
+  Weg; erst fragen, ob `/v1` es nicht schon kann.
 - **Fehler-Bodies müssen `{"error": {...}}` auf oberster Ebene haben.** FastAPIs
   `HTTPException(detail=…)` erzeugt `{"detail": {"error": …}}` — eine Ebene zu tief,
   das offizielle openai-SDK findet die Felder dann nicht. Deshalb eigene
   `OpenAIError` + Exception-Handler (`api/openai_compat.py`), und
-  `RequestValidationError` wird unter `/v1` auf 400 + OpenAI-Form gemappt (`/ask`
-  behält FastAPIs Standardform).
+  `RequestValidationError` wird unter `/v1` auf 400 + OpenAI-Form gemappt (alles
+  außerhalb von `/v1` behält FastAPIs Standardform).
 - **`temperature`/`top_p`/`max_tokens` werden angenommen und ignoriert** — Sampling
   gehört zur Persona, sonst kann jeder Aufrufer den Charakter plattmachen.
 - **Client-History wird durchgereicht**, Karl/Heuristik greifen hier nicht

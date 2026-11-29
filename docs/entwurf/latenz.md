@@ -68,8 +68,7 @@ ersten Zeichen bricht keine Schicht dieses Repos ab:
 | Ollama-Client (`ollama` 0.6.x, httpx) | keiner (`timeout=None`) |
 | WebUI-Stream (Gradio-Generator) | keiner; Gradio hält die Verbindung per Heartbeat |
 | Terminal | keiner |
-| `/ask` (FastAPI, uvicorn) | keiner serverseitig; `timeout_keep_alive` gilt nur zwischen Anfragen |
-| `/v1`, nicht streamend | keiner serverseitig |
+| `/v1`, nicht streamend (FastAPI, uvicorn) | keiner serverseitig; `timeout_keep_alive` gilt nur zwischen Anfragen |
 | `/v1`, streamend | keiner; der erste SSE-Chunk (`role`) geht sofort raus, dann ist es still bis zur Antwort |
 | Mail-Adapter | keiner; IMAP bleibt während der Antwort offen (`imaplib` ohne Socket-Timeout), SMTP öffnet erst danach |
 | MCP-Server | keiner serverseitig (`anyio.to_thread`) |

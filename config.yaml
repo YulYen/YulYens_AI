@@ -45,9 +45,9 @@ core:
 # --- UI settings ---------------------------------------------------------------
 ui:
   type: web   # options: "web", "terminal", or null (= API only)
-  experimental:
-    broadcast_mode: true  # enable the ensemble broadcast toggle (TerminalUI, WebUI)
-    broadcast_parallel: true  # WebUI ask-all: stream all personas concurrently (needs OLLAMA_NUM_PARALLEL >= persona count for a real speedup)
+  ask_all:
+    enabled: true   # one question to all personas (TerminalUI, WebUI, MCP tool ask_all)
+    parallel: true  # WebUI: stream all personas concurrently (needs OLLAMA_NUM_PARALLEL >= persona count for a real speedup)
   web:
     # Standard ist Loopback: die App ist dann nur vom eigenen Rechner aus
     # erreichbar. Auf "0.0.0.0" stellen, wenn andere im Netz sie benutzen
@@ -231,7 +231,7 @@ email_adapter:
     processed_flag: "YulYenProcessed"
     search_criteria: "UNSEEN"
 
-# --- One-shot API (e.g. for tests) ----------------------------------------------
+# --- HTTP API: /v1 (OpenAI-kompatibel), /health, /healthz ----------------------
 api:
   enabled: true
   host: "127.0.0.1"
@@ -242,16 +242,13 @@ api:
   # Personas. Damit sprechen Open WebUI, Handy-Apps und Editor-Plugins mit den
   # Personas, inklusive Guard, Wiki-Injection und Gesprächslog.
   openai_compatible:
-    # Schaltet nur /v1 ab; /ask bleibt davon unberührt und hängt an api.enabled.
+    # Schaltet nur /v1 ab; /health und /healthz hängen an api.enabled.
     enabled: true
     # Optionaler Bearer-Key. Leer = offen (nur sinnvoll, solange host auf
     # 127.0.0.1 steht!). Sobald der Server im LAN hängt: setzen, am besten als
     # "env:YULYEN_API_KEY" statt im Klartext.
     #
-    # Er gilt für ALLE Endpunkte, auch für /ask — der Name sagt nur, wo die
-    # Option steht. Vorher schützte er ausschließlich /v1, während /ask auf
-    # demselben Port dieselbe Fähigkeit ohne Schlüssel anbot; wer ihn setzte,
-    # hielt die API damit für abgesichert, ohne es zu sein.
+    # Er gilt für /v1 und /healthz — der Name sagt nur, wo die Option steht.
     # /health bleibt bewusst frei, sonst meldet ein Monitor den Prozess als tot.
     # /healthz (Deep-Check) verlangt den Schlüssel dagegen mit: es nennt
     # Modellnamen, Pfade und Config-Befunde. Ein Monitor braucht dort also den
@@ -259,7 +256,7 @@ api:
     api_key: ""
     # Fixed-Window-Limit pro Client und Minute; 0 schaltet es ab. Klein
     # angesetzt, weil ein einzelnes Ollama die Anfragen ohnehin serialisiert.
-    # Gilt ebenfalls für /ask.
+    # Gilt ebenfalls für /healthz.
     rate_limit_per_minute: 60
 
 security:

@@ -190,7 +190,7 @@ class AskAllController:
         session.ask_all_stop = stop
 
         # Parallel: alle Personas streamen gleichzeitig in ihre Sektionen;
-        # sequenzieller Fallback per ui.experimental.broadcast_parallel: false.
+        # sequenzieller Fallback per ui.ask_all.parallel: false.
         if self.parallel:
             events_iter = iter_broadcast_events_parallel(
                 self.factory,

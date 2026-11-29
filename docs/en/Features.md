@@ -35,7 +35,7 @@ PETER then answers **with Qwen when you talk to him alone** and **with the share
 
 Good to know:
 
-- **Solo is every path that asks exactly one persona**: chat in the web UI and terminal, the one-shot API, the OpenAI-compatible `/v1` (`model` = persona name) and the mail adapter. All of them use the persona's own model.
+- **Solo is every path that asks exactly one persona**: chat in the web UI and terminal, the OpenAI-compatible `/v1` (`model` = persona name) and the mail adapter. All of them use the persona's own model.
 - **Guest personas** play solo, but always on the shared model.
 - **Loading time:** switching between a solo persona with its own model and the orchestra may make Ollama load the other model first, so the first answer takes longer. That is expected.
 - **Advanced option** (web UI, "Advanced"): switching the model there changes the shared model until restart, also over an ensemble's `default_model:`. Personas with their own model keep it.
@@ -107,7 +107,7 @@ Two different user interfaces are available and can be selected via the configur
 - **Terminal UI** – A console-based chat application with color-highlighted roles (user/AI). When launched, the desired persona is picked from a menu. User input is entered directly in the console, and the AI response is streamed token by token. Simple commands like `exit` end the session and `clear` starts a fresh chat history.
 - **Web UI** – A browser-based interface (Gradio). It offers a graphical persona selection (with avatar images) and a chat window for the conversation. The AI response is displayed live as it is generated. By default it listens on `127.0.0.1` only, so it is reachable from your own machine alone; network access requires deliberately changing `ui.web.host` (and then please with a login, see below).
 
-An optional **Ask-All/Broadcast mode** can be enabled (`ui.experimental.broadcast_mode: true`). This sends a question to all personas—via the Ask-All option in the terminal start menu and through the Ask-All card in the web UI. In the terminal the personas answer one after another; in the web UI they run **concurrently** and appear **streamed live token by token**, one markdown section per persona. A real speed-up does require Ollama to serve requests in parallel (`OLLAMA_NUM_PARALLEL` ≥ number of personas) — otherwise it queues them up again. Fall back with `ui.experimental.broadcast_parallel: false`:
+**Ask-All** (`ui.ask_all.enabled`, on by default) sends a question to all personas—via the Ask-All option in the terminal start menu and through the Ask-All card in the web UI. In the terminal the personas answer one after another; in the web UI they run **concurrently** and appear **streamed live token by token**, one markdown section per persona. A real speed-up does require Ollama to serve requests in parallel (`OLLAMA_NUM_PARALLEL` ≥ number of personas) — otherwise it queues them up again. Fall back with `ui.ask_all.parallel: false`:
 
 ![Ask-All: all four personas answer the same question](../screenshot_ask_all.png)
 
@@ -164,13 +164,13 @@ This allows replies to be consumed not only as text but also immediately as audi
 
 The other direction works too: in the web UI you can **speak** instead of typing. With `stt.enabled: true` and `faster-whisper` installed (`pip install faster-whisper "av<19"`), a microphone appears next to the input field. Record → stop → the transcript is appended to the input field and can still be edited before sending — recognition does not replace sending, it only fills the field. The first recording loads the Whisper model (once, including a download) and therefore takes noticeably longer than the ones after it. With `stt.device: auto` (the default) recognition uses the graphics card if its CUDA libraries are installed and otherwise falls back to the CPU on its own; setting `cuda` explicitly shows the error instead. Size and language live under `stt.model` and `stt.language`; details in [src/yulyen_ai/stt/ReadMe.md](../../src/yulyen_ai/stt/ReadMe.md).
 
-## One-shot API
+## Monitoring endpoints
 
-Alongside the UI, the system can be accessed through a REST API (e.g., for integrations or testing). A FastAPI server exposes an **`/ask` endpoint** that accepts individual questions via HTTP POST. The request accepts JSON (with fields for the **question** and desired **persona**) and returns the AI reply as JSON. Two endpoints exist for monitoring: **`/health`** as a fast liveness check and **`/healthz`** as a deep check that verifies Ollama reachability, the pulled model, spaCy, Kiwix, and VRAM (HTTP 503 on critical failure). If a mixture-of-experts model such as `gemma4:26b` does not fit entirely into free VRAM, that is a note, not a warning — part of it may sit in system RAM. The same checks are available on the CLI via `python -m yulyen_ai --doctor` as a colored preflight report. This API makes it possible to embed the AI functionality into external applications or use it for automation.
+Alongside the UI runs a FastAPI server. It takes questions through the OpenAI-compatible `/v1` (next section); the former `POST /ask` is gone since 4.0. Two endpoints exist for monitoring: **`/health`** as a fast liveness check and **`/healthz`** as a deep check that verifies Ollama reachability, the pulled model, spaCy, Kiwix, and VRAM (HTTP 503 on critical failure). If a mixture-of-experts model such as `gemma4:26b` does not fit entirely into free VRAM, that is a note, not a warning — part of it may sit in system RAM. The same checks are available on the CLI via `python -m yulyen_ai --doctor` as a colored preflight report.
 
 ## OpenAI-compatible API
 
-The personas also speak the **OpenAI protocol**. That means any client built for
+Over HTTP the personas speak the **OpenAI protocol**. That means any client built for
 OpenAI works — Open WebUI, phone apps, editor plugins — just with LEAH, DORIS,
 PETER and POPCORN instead of a cloud model. Unlike raw Ollama, everything still
 goes through the guard, the wiki injection and the conversation store, because it is
@@ -230,7 +230,7 @@ Worth knowing:
 
 ## Email adapter for personas
 
-Optionally, a lightweight **email adapter** can be enabled (`email_adapter.enabled: true`). It periodically polls a configured IMAP mailbox for new messages, maps recipient addresses to a persona via `email_adapter.address_persona_map`, and answers the request with the same one-shot logic the HTTP API uses. The reply is sent back to the original sender via SMTP.
+Optionally, a lightweight **email adapter** can be enabled (`email_adapter.enabled: true`). It periodically polls a configured IMAP mailbox for new messages, maps recipient addresses to a persona via `email_adapter.address_persona_map`, and answers the request through the same single-question path as the MCP server. The reply is sent back to the original sender via SMTP.
 
 The MVP handles plain-text emails; HTML is pragmatically reduced to text, attachments are ignored. **Replies go to the `From` address** — a `Reply-To` is deliberately ignored, otherwise a stranger could make the instance write to third parties. **Only senders on `email_adapter.allowed_senders` get an answer** (full addresses or whole domains such as `@my-domain.example`); the list is mandatory once the adapter is enabled, and without it the adapter refuses to start. Automated mail (out-of-office replies, newsletters, mailing lists) is detected and left alone, and the adapter's own replies are marked as automatic (RFC 3834) — otherwise two robots escalate against each other. The adopted mail text is capped at `max_body_chars`. To avoid mail loops and duplicate replies, the adapter ignores its own system/persona addresses and moves processed messages into the configured `processed_mailbox` folder — **marking happens before sending**, so a mail is not answered again on every poll if the move fails. Credentials do not belong in the code: `config.yaml` provides placeholders like `env:YULYEN_MAIL_IMAP_PASSWORD` that are resolved from environment variables at runtime.
 
@@ -239,8 +239,8 @@ The MVP handles plain-text emails; HTML is pragmatically reduced to text, attach
 An **MCP server** offers the personas as tools to an MCP client such as Claude Code. It is opt-in: first `pip install 'mcp>=2.3,<3'`, then for example `claude mcp add yulyen -- python <path>/scripts/mcp_server.py -e classic`. The client starts the server itself and talks to it over stdin/stdout. There are three tools:
 
 - **`list_personas`** names each persona with its short description.
-- **`ask_persona(persona, question)`** asks one persona and returns its answer, along the same path as `/ask`: guard on question and answer, wiki context, the persona's own solo model. Every call is a new conversation without memory of earlier calls. The conversation store lists it under the channel `mcp`.
-- **`ask_all(question)`** asks every persona the same question and returns name → answer. The wiki is looked up once for all of them. Like every ask-all round it is not recorded, and `ui.experimental.broadcast_mode: false` turns it off here too.
+- **`ask_persona(persona, question)`** asks one persona and returns its answer, along the same path as the mail adapter: guard on question and answer, wiki context, the persona's own solo model. Every call is a new conversation without memory of earlier calls. The conversation store lists it under the channel `mcp`.
+- **`ask_all(question)`** asks every persona the same question and returns name → answer. The wiki is looked up once for all of them. Like every ask-all round it is not recorded, and `ui.ask_all.enabled: false` turns it off here too.
 
 The server records even where the web UI would not record without a login. It is a local channel with a single user, like the terminal and the API; its conversations belong to `local`. It logs to the file under `logs/` only, not to the console, because the console belongs to the client.
 
