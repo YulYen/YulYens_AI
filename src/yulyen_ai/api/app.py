@@ -1,9 +1,5 @@
-import logging
-import traceback
-
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, Response
 from fastapi.exceptions import RequestValidationError
-from pydantic import BaseModel, Field
 
 import yulyen_ai.core.system_checks as system_checks
 from yulyen_ai.version import __version__
@@ -11,11 +7,11 @@ from yulyen_ai.version import __version__
 from .openai_compat import (
     OpenAIError,
     openai_error_handler,
-    require_ask_access,
+    require_healthz_access,
     validation_error_handler,
 )
 from .openai_compat import router as openai_router
-from .provider import AiApiProvider, UnknownPersonaError
+from .provider import AiApiProvider
 
 # Global, swappable dependency:
 _provider: AiApiProvider | None = None
@@ -33,20 +29,11 @@ def get_provider() -> AiApiProvider:
     return _provider
 
 
-class AskRequest(BaseModel):
-    question: str = Field(..., min_length=0)
-    persona: str = Field(..., min_length=0)
-
-
-class AskResponse(BaseModel):
-    answer: str
-
-
 # Die OpenAPI-Version ist bewusst dieselbe wie die des Projekts (#74). Sie
 # meint streng genommen die API-Fläche, nicht die App — aber ein fest
 # eingetragener Literal daneben wäre eine Zahl, die nie mitwandert und trotzdem
 # wie eine Aussage aussieht.
-app = FastAPI(title="Leah One‑Shot API", version=__version__)
+app = FastAPI(title="Yul Yen's AI Orchestra API", version=__version__)
 
 # Der /v1-Router wird immer gemountet; ob er antwortet, entscheidet
 # api.openai_compatible.enabled pro Request (#37). Eine Weiche an dieser Stelle
@@ -67,11 +54,11 @@ def health():
     return {"status": "ok", "version": __version__}
 
 
-# Hinter demselben Schlüssel und Rate-Limit wie /ask (#93): die Antwort nennt
+# Hinter demselben Schlüssel und Rate-Limit wie /v1 (#93): die Antwort nennt
 # Modellnamen, Pfade und Config-Befunde, und jeder Aufruf fragt Ollama und
 # Kiwix an. /health darüber bleibt offen — Liveness darf nicht am Schlüssel
 # hängen. Ohne konfigurierten Schlüssel ändert sich nichts.
-@app.get("/healthz", dependencies=[Depends(require_ask_access)])
+@app.get("/healthz", dependencies=[Depends(require_healthz_access)])
 def healthz(response: Response):
     # Deep readiness probe: Ollama/model/spaCy/Kiwix/VRAM. 503 on a critical fail.
     from yulyen_ai.config.config_singleton import Config
@@ -87,20 +74,8 @@ def healthz(response: Response):
     }
 
 
-# Derselbe Schlüssel und dasselbe Rate-Limit wie unter /v1: /ask bietet
-# dieselbe Fähigkeit auf demselben Port an, war aber ungeschützt — wer
-# api.openai_compatible.api_key setzte, hielt die API für abgesichert.
-@app.post(
-    "/ask", response_model=AskResponse, dependencies=[Depends(require_ask_access)]
-)
-def ask(req: AskRequest):
-    try:
-        provider = get_provider()
-        ans = provider.answer(req.question, req.persona)
-        return AskResponse(answer=ans.strip())
-    except UnknownPersonaError as e:
-        logging.warning("Invalid persona requested: %s", req.persona)
-        raise HTTPException(status_code=400, detail=str(e)) from e
-    except Exception as e:
-        logging.error("API error:\n%s", traceback.format_exc())
-        raise HTTPException(status_code=500, detail=str(e))
+# Es gab bis 4.0 einen zweiten Frage-Weg, `POST /ask` (Frage + Persona rein,
+# Antwort als JSON raus). `/v1/chat/completions` kann dasselbe, und die
+# Doppelung hatte schon eine Lücke gerissen: der Schlüssel schützte nur /v1,
+# /ask bot dieselbe Fähigkeit offen an (#93). Fragen gehen über HTTP nur noch
+# über /v1 — ein neuer Frage-Endpunkt hier wäre wieder ein zweiter Weg.

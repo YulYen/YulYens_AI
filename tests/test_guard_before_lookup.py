@@ -1,4 +1,4 @@
-"""Erst der Guard, dann das Netz — auf jedem Weg, nicht nur in `/ask` (#88).
+"""Erst der Guard, dann das Netz — auf jedem Weg, nicht nur im Einzelfrage-Weg (#88).
 
 `respond_one_shot` prüft seit #64b zuerst die Eingabe und holt dann das Wiki.
 WebUI, `/v1/chat/completions` und Ask-All taten es weiter andersherum: auch

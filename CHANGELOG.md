@@ -20,7 +20,7 @@ there, and that link keeps working: the backlog links on to the archive.)
 
 **What a MAJOR bump means.** The public contract of this project is: the keys
 in `config.yaml`, the command line of `python -m yulyen_ai`, the HTTP endpoints
-(`/ask`, `/v1/…`, `/health`, `/healthz`), and the ensemble YAML format. Break
+(`/v1/…`, `/health`, `/healthz`), and the ensemble YAML format. Break
 any of those and the number on the left goes up. So does a change that
 *silently* alters what an unchanged, running installation does — that is the
 most expensive kind, because nothing forces the operator to notice.
@@ -31,6 +31,14 @@ in them turns out to be wrong, it gets corrected in a later entry.
 ## [Unreleased]
 
 ### Breaking
+
+- **`POST /ask` is gone — ask through `/v1/chat/completions`.** It could do
+  nothing the OpenAI-compatible endpoint cannot: send
+  `{"model": "<persona>", "messages": [{"role": "user", "content": "<question>"}]}`
+  and read `choices[0].message.content` instead of `answer`. A call to `/ask`
+  now gets a 404. `/health` and `/healthz` stay as they are, and so do the mail
+  adapter and the MCP server. The API title on `/docs` is now
+  "Yul Yen's AI Orchestra API".
 
 - **Ask-all is no longer "experimental" and has moved to `ui.ask_all`.**
   `ui.experimental.broadcast_mode` is now `ui.ask_all.enabled`,

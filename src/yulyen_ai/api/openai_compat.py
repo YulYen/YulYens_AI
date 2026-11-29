@@ -100,7 +100,7 @@ def validation_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """Map FastAPI's 422 body to the OpenAI shape — but only under /v1.
 
     A client that sends a malformed request should get an error it can parse;
-    /ask keeps FastAPI's default so existing callers are unaffected.
+    everything outside /v1 keeps FastAPI's default.
     """
     assert isinstance(exc, RequestValidationError)
     if not request.url.path.startswith("/v1/"):
@@ -242,12 +242,11 @@ def check_api_access(
     """Bearer-Key und Rate-Limit — die Regel, unabhängig vom Endpunkt.
 
     Bewusst als Wert statt als Exception: ``/v1`` muss den Fehler in der
-    OpenAI-Form ausliefern (``{"error": {...}}``), ``/ask`` behält FastAPIs
-    ``{"detail": ...}``, weil bestehende Aufrufer darauf hören. Die *Regel* darf
-    davon aber nicht abhängen — genau diese Trennung fehlte: der Schlüssel hing
-    an ``require_access`` und damit ausschließlich am ``/v1``-Router, während
-    ``/ask`` auf demselben Port dieselbe Fähigkeit ohne Schlüssel und ohne
-    Limit anbot.
+    OpenAI-Form ausliefern (``{"error": {...}}``), ``/healthz`` behält FastAPIs
+    ``{"detail": ...}``. Die *Regel* darf davon aber nicht abhängen — genau
+    diese Trennung fehlte (#93): der Schlüssel hing an ``require_access`` und
+    damit ausschließlich am ``/v1``-Router, während das damalige ``/ask`` auf
+    demselben Port dieselbe Fähigkeit ohne Schlüssel und ohne Limit anbot.
     """
     cfg = _get_config()
     settings = _openai_cfg(cfg)
@@ -296,14 +295,14 @@ def require_access(
         raise _error(denied.status, denied.message, denied.err_type, denied.code)
 
 
-def require_ask_access(
+def require_healthz_access(
     request: Request,
     authorization: str | None = Header(default=None),
 ) -> None:
-    """Zugang zu ``/ask`` — derselbe Schlüssel, aber FastAPIs Fehlerform.
+    """Zugang zu ``/healthz`` — derselbe Schlüssel, aber FastAPIs Fehlerform.
 
-    ``/ask`` hat kein eigenes ``enabled``-Flag; es hängt an ``api.enabled``,
-    das schon darüber entscheidet, ob der Server überhaupt läuft.
+    Hängt nicht an ``api.openai_compatible.enabled``: wer /v1 abschaltet, will
+    den Deep-Check trotzdem behalten.
     """
     denied = check_api_access(request, authorization)
     if denied is not None:

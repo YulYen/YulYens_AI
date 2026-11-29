@@ -15,7 +15,7 @@ lab repository on 2026-11-26. They measure model and prompt, not this code.
 ### `client`
 - A **FastAPI TestClient** built from the real `AppFactory`, with the echo
   backend, `core.include_date` off and the wiki off.
-- **Typical usage:** structural and contract tests of `/ask` and `/v1`.
+- **Typical usage:** structural and contract tests of `/v1`, `/health` and `/healthz`.
 
 The autouse fixtures in `tests/conftest.py` keep a developer's
 `config.local.yaml`, the real conversation store and the internet out of every

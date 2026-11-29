@@ -50,7 +50,7 @@ See also: [Features.md](Features.md)
   - `TerminalUI` for the CLI
   - `WebUI` (Gradio) with persona selection & avatars
   - Ask-all (`ui.ask_all.enabled`, can be switched off) via the Ask-All option in the terminal start menu and the Ask-All card in the web UI — replies are streamed token by token
-- **API**: FastAPI server (`/ask` endpoint for one-shot questions, `/health` as liveness stub, `/healthz` as deep check)
+- **API**: FastAPI server (OpenAI-compatible `/v1`, `/health` as liveness stub, `/healthz` as deep check)
 - **Context management**: long chat histories are compressed automatically — heuristically (default) or via LLM summarization ("Karl", `context_management.strategy: "karl"`)
 - **Email adapter**: optional IMAP/SMTP service that routes incoming mails to a persona and replies (details in [Features.md](Features.md))
 - **Conversation store**: conversations live in SQLite (`storage.path`), not in log files — the web UI's history reads from there
@@ -303,17 +303,17 @@ versions is in [`CHANGELOG.md`](../../CHANGELOG.md).
   - Read aloud (TTS): the "Read aloud 🔊" button in the persona chat plays the latest reply with the persona's Piper voice in the browser (in the browser rather than through a system player). Only appears when `pip install piper-tts` is done and voices exist in the `voices/` folder; disable via `tts.features.web_read_aloud: false`. Setup: [src/yulyen_ai/tts/ReadMe.md](../../src/yulyen_ai/tts/ReadMe.md)
 
 - **API only (no UI)**
-  - Set `ui.type: null` – FastAPI keeps running and serves `/ask`
+  - Set `ui.type: null` – FastAPI keeps running and serves `/v1`
 
 - **API (FastAPI)**
   - Automatically active when `api.enabled: true`
   - `GET /health` — fast liveness check (`{"status": "ok", "version": "…"}`)
   - `GET /healthz` — deep check (Ollama, model, spaCy, Kiwix, VRAM); HTTP 503 on critical failure. Once an `api_key` is set, this endpoint requires it too; `/health` stays open
-  - Example request using `curl`:
+  - Questions go through the OpenAI-compatible `/v1` (`model` = persona). The former `POST /ask` is gone since 4.0. Example request using `curl`:
     ```bash
-    curl -X POST http://127.0.0.1:8013/ask \
+    curl http://127.0.0.1:8013/v1/chat/completions \
          -H "Content-Type: application/json" \
-         -d '{"question":"Who developed the theory of relativity?", "persona":"LEAH"}'
+         -d '{"model": "LEAH", "messages": [{"role": "user", "content": "Who developed the theory of relativity?"}]}'
     ```
 
 ---

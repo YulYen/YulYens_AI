@@ -163,12 +163,15 @@ def test_unknown_role_is_rejected(client):
     assert response.json()["error"]["type"] == "invalid_request_error"
 
 
-def test_ask_endpoint_keeps_fastapis_validation_shape(client):
-    """Die OpenAI-Fehlerform gilt nur unter /v1 — /ask bleibt wie es war."""
-    response = client.post("/ask", json={"question": "Hi"})
+def test_there_is_no_second_question_endpoint(client):
+    """`/ask` ist mit 4.0 gegangen — über HTTP fragt man nur noch `/v1`.
 
-    assert response.status_code == 422
-    assert "detail" in response.json()
+    Zwei Frage-Wege auf einem Port hießen zwei Stellen für Schlüssel und Limit,
+    und eine davon war schon einmal offen (#93).
+    """
+    response = client.post("/ask", json={"question": "Hi", "persona": "LEAH"})
+
+    assert response.status_code == 404
 
 
 # ---- /v1/chat/completions, streaming ------------------------------------
@@ -477,59 +480,7 @@ def test_stream_messages_rejects_unknown_persona(client, monkeypatch):
         list(provider.stream_messages([{"role": "user", "content": "x"}], "NIEMAND"))
 
 
-# ---- Der Schlüssel gilt für alle Endpunkte, nicht nur für /v1 ---------------
-
-
-def test_the_api_key_also_guards_ask(client):
-    """/ask bot dieselbe Fähigkeit wie /v1 — auf demselben Port, ohne Schlüssel.
-
-    Der Kommentar an `api.openai_compatible.api_key` in config.yaml sagt
-    ausdrücklich „Sobald der Server im LAN hängt: setzen". Genau das half
-    nichts: `require_access` hing nur am /v1-Router.
-    """
-    Config().override("api", {"openai_compatible": {"api_key": "geheim"}})
-    body = {"question": "Hallo", "persona": "LEAH"}
-
-    assert client.post("/ask", json=body).status_code == 401
-    assert (
-        client.post(
-            "/ask", json=body, headers={"Authorization": "Bearer falsch"}
-        ).status_code
-        == 401
-    )
-    ok = client.post("/ask", json=body, headers={"Authorization": "Bearer geheim"})
-    assert ok.status_code == 200
-    assert ok.json()["answer"]
-
-
-def test_ask_keeps_fastapis_error_shape(client):
-    """Die Regel ist geteilt, die Fehlerform nicht.
-
-    Unter /v1 erwarten OpenAI-Clients `{"error": {...}}`, /ask hat seit jeher
-    FastAPIs `{"detail": ...}` — bestehende Aufrufer hören darauf.
-    """
-    Config().override("api", {"openai_compatible": {"api_key": "geheim"}})
-
-    body = client.post("/ask", json={"question": "Hallo", "persona": "LEAH"}).json()
-
-    assert "detail" in body and "error" not in body
-
-
-def test_ask_is_open_when_no_key_is_configured(client):
-    """Default bleibt offen — der Fix darf niemandem etwas wegnehmen."""
-    assert (
-        client.post("/ask", json={"question": "Hallo", "persona": "LEAH"}).status_code
-        == 200
-    )
-
-
-def test_the_rate_limit_also_covers_ask(client):
-    Config().override("api", {"openai_compatible": {"rate_limit_per_minute": 2}})
-    body = {"question": "Hallo", "persona": "LEAH"}
-
-    assert client.post("/ask", json=body).status_code == 200
-    assert client.post("/ask", json=body).status_code == 200
-    assert client.post("/ask", json=body).status_code == 429
+# ---- Was der Schlüssel offen lässt ----------------------------------------
 
 
 def test_health_stays_reachable_without_a_key(client):
@@ -599,6 +550,16 @@ def test_healthz_stays_open_without_a_configured_key(client, monkeypatch):
     _quiet_checks(monkeypatch)
 
     assert client.get("/healthz").status_code == 200
+
+
+def test_healthz_keeps_fastapis_error_shape(client, monkeypatch):
+    """Die Regel ist geteilt, die Fehlerform nicht: `{"error": …}` nur unter /v1."""
+    _quiet_checks(monkeypatch)
+    Config().override("api", {"openai_compatible": {"api_key": "geheim"}})
+
+    body = client.get("/healthz").json()
+
+    assert "detail" in body and "error" not in body
 
 
 def test_the_rate_limit_also_covers_healthz(client, monkeypatch):

@@ -7,7 +7,7 @@ testable without the SDK. ``build_server`` only binds them to an ``MCPServer``.
 
 What comes along because it lives in the paths underneath, not here:
 
-- **Guard on input and output** — in the streamer, as for ``/ask``.
+- **Guard on input and output** — in the streamer, as for ``/v1`` and the mail adapter.
 - **Wiki context** — ``ask_persona`` through ``respond_one_shot``; ``ask_all``
   fetches once for all personas, guard first (#88), like Terminal and WebUI.
 - **Recording** — ``ask_persona`` is a solo conversation and lands in the store
