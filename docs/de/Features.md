@@ -47,9 +47,9 @@ Ein Ensemble bündelt Personas mit ihren System-Prompts, LLM-Optionen (Temperatu
 
 - **`classic`** — LEAH, DORIS, PETER, POPCORN (Standard, `python -m yulyen_ai -e classic`)
 - **`examples/classic_ministral14b`** — dieselben vier, mit den Temperaturen und Prompts, die auf `ministral-3:14b` abgestimmt sind (Stand vor dem Wechsel auf `gemma4:26b`). Gedacht für Karten mit 12–16 GB VRAM: `core.model_name: "ministral-3:14b"` in `config.local.yaml` setzen, dann `python -m yulyen_ai -e examples/classic_ministral14b`
-- **`examples/spaceship_crew`** — die Crew des Raumschiffs *Aurora-One*: CAPTAIN_SELINA (besonnene Kommandantin), ZETA_FLUX (sarkastische Chefingenieurin), ELIAS_MOREL (poetischer Navigator) und LYRA_VEX (außerirdische Diplomatin). Start: `python -m yulyen_ai -e examples/spaceship_crew`
+- **`examples/coding_team`** — ein kleines Software-Team: ADA (Architektur, Optionen mit einer Empfehlung), ZETA (Entwicklung, lauffähiger Code), ELI (Review, Befunde nach Schweregrad) und LYRA (Design, Sicht des Nutzers). Am meisten bringt es im Ask-All mit Fazit und im AI-Dialog zwischen ZETA und ELI. Solo spielt das Team auf `qwen3.8:27b` (`ollama pull qwen3.8:27b`); Ask-All, Fazit und AI-Dialog laufen wie immer auf `core.model_name`. Wer das ganze Team auf Qwen will, setzt `core.model_name: "qwen3.8:27b"` in `config.local.yaml` oder wechselt das Modell über die Profi-Option. Das Modell ist dicht und rund 18 GB groß — auf einer 16-GB-Karte läuft ein Teil auf der CPU und die Antworten kommen spürbar langsamer. Start: `python -m yulyen_ai -e examples/coding_team`
 
-![Spaceship-Crew: Persona-Auswahl mit der Crew der Aurora-One](../screenshot_spaceship_crew.png)
+![Coding-Team: Persona-Auswahl mit ADA, ZETA, ELI und LYRA](../screenshot_coding_team.png)
 
 Welche Ensembles verfügbar sind, listet `python -m yulyen_ai --list-ensembles` — mit Personas, vorhandenen Sprachen und dem Namen, den `-e` erwartet. Der Ensemble-Name ist ein Pfad unterhalb von `ensembles/` und wird immer mit Schrägstrich geschrieben. Eigene Ensembles brauchen keinen Code, nur YAML und Bilder: siehe [Eigenes Ensemble hinzufügen](Ensemble_hinzufuegen.md).
 

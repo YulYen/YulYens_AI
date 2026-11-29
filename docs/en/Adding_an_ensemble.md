@@ -12,7 +12,7 @@ All ensembles live in [`ensembles/`](../../ensembles). A typical ensemble contai
 - `locales/<language>/personas.yaml` – Language-specific descriptions, prompts, and metadata
 - `static/personas/<NAME>/{thumb.webp,full.webp}` – (optional) avatar images for the web UI
 
-> 💡 Tip: The sample ensemble [`ensembles/examples/spaceship_crew`](../../ensembles/examples/spaceship_crew) shows a complete example structure with localization (de/en) and avatar images. Launch it via `python -m yulyen_ai -e examples/spaceship_crew`.
+> 💡 Tip: The sample ensemble [`ensembles/examples/coding_team`](../../ensembles/examples/coding_team) shows a complete example structure with localization (de/en), avatar images and a solo model per persona (`model:`). Launch it via `python -m yulyen_ai -e examples/coding_team`.
 
 ## Step-by-step instructions
 

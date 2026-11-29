@@ -314,25 +314,22 @@ def test_system_prompt_includes_three_timestamps(monkeypatch):
         Config.reset_instance()
 
 
-def test_spaceship_crew_ensemble_resolves_with_forward_slashes():
+def test_coding_team_ensemble_resolves_with_forward_slashes():
     """The path-like ensemble name advertised in the docs must load (#29)."""
     from yulyen_ai.config import personas as personas_mod
 
     Config.reset_instance()
     try:
         cfg = Config("config.yaml")
-        cfg.ensemble = "examples/spaceship_crew"
+        cfg.ensemble = "examples/coding_team"
         personas_mod._parse_persona_files.cache_clear()
         personas = personas_mod._load_system_prompts()
 
         names = [p["name"] for p in personas]
-        assert names == [
-            "CAPTAIN_SELINA",
-            "ZETA_FLUX",
-            "ELIAS_MOREL",
-            "LYRA_VEX",
-        ]
+        assert names == ["ADA", "ZETA", "ELI", "LYRA"]
         assert all(p["prompt"] for p in personas)
+        # Das Team spielt solo auf Qwen, im Orchester auf core.model_name (#85).
+        assert {p["model"] for p in personas} == {"qwen3.8:27b"}
     finally:
         personas_mod._parse_persona_files.cache_clear()
         Config.reset_instance()
@@ -342,13 +339,13 @@ def test_config_yaml_ensemble_key_is_preserved(tmp_path):
     """An `ensemble:` key in config.yaml survives loading (documented -e fallback)."""
     cfg_file = tmp_path / "config.yaml"
     cfg_file.write_text(
-        'language: "de"\nensemble: "examples/spaceship_crew"\n', encoding="utf-8"
+        'language: "de"\nensemble: "examples/coding_team"\n', encoding="utf-8"
     )
 
     Config.reset_instance()
     try:
         cfg = Config(str(cfg_file))
-        assert cfg.ensemble == "examples/spaceship_crew"
+        assert cfg.ensemble == "examples/coding_team"
     finally:
         Config.reset_instance()
 

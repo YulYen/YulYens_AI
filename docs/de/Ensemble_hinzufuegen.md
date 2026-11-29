@@ -10,7 +10,7 @@ Alle Ensembles liegen im Verzeichnis [`ensembles/`](../../ensembles). Ein Ensemb
 - `locales/<sprache>/personas.yaml` – Sprachabhängige Beschreibungen, Prompts und Metadaten
 - `static/personas/<NAME>/{thumb.webp,full.webp}` – (optional) Web-UI-Avatare
 
-> 💡 Tipp: Das Beispiel-Ensemble [`ensembles/examples/spaceship_crew`](../../ensembles/examples/spaceship_crew) zeigt eine vollständige Beispielstruktur mit Lokalisierung (de/en) und Avatar-Bildern. Starten lässt es sich per `python -m yulyen_ai -e examples/spaceship_crew`.
+> 💡 Tipp: Das Beispiel-Ensemble [`ensembles/examples/coding_team`](../../ensembles/examples/coding_team) zeigt eine vollständige Beispielstruktur mit Lokalisierung (de/en), Avatar-Bildern und einem eigenen Solo-Modell je Persona (`model:`). Starten lässt es sich per `python -m yulyen_ai -e examples/coding_team`.
 
 ## Schritt-für-Schritt-Anleitung
 

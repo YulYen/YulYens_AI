@@ -127,11 +127,11 @@ def test_list_ensembles_reports_bundled_ensembles(capsys):
     out = capsys.readouterr().out
     assert exit_code == 0
     assert "classic" in out
-    assert "examples/spaceship_crew" in out
+    assert "examples/coding_team" in out
     assert "LEAH (featured)" in out
-    assert "CAPTAIN_SELINA (featured)" in out
+    assert "ADA (featured)" in out
     assert "de, en" in out
-    assert "-e examples/spaceship_crew" in out
+    assert "-e examples/coding_team" in out
 
 
 def test_list_ensembles_handles_empty_dir(monkeypatch, tmp_path, capsys):
