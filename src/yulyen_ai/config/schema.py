@@ -107,11 +107,11 @@ class WebSection(BaseModel):
     auth: WebAuthSection | None = None
 
 
-class ExperimentalSection(BaseModel):
+class AskAllSection(BaseModel):
     model_config = _ALLOW_EXTRA
 
-    broadcast_mode: bool | None = None
-    broadcast_parallel: bool | None = None
+    enabled: bool | None = None
+    parallel: bool | None = None
 
 
 class UiSection(BaseModel):
@@ -119,7 +119,7 @@ class UiSection(BaseModel):
 
     type: Literal["web", "terminal"] | None = None
     web: WebSection | None = None
-    experimental: ExperimentalSection | None = None
+    ask_all: AskAllSection | None = None
 
 
 class OpenAiCompatSection(BaseModel):

@@ -17,7 +17,7 @@ def _create_terminal_ui() -> TerminalUI:
         texts=catalog,
         t=catalog.format,
         core={"model_name": "dummy"},
-        ui={"experimental": {"broadcast_mode": True}},
+        ui={"ask_all": {"enabled": True}},
         context_management={
             "strategy": "heuristic",
             "karl": {
@@ -96,7 +96,7 @@ def test_terminal_ui_broadcast_flag_hides_askall(monkeypatch, capsys) -> None:
         texts=catalog,
         t=catalog.format,
         core={"model_name": "dummy"},
-        ui={"experimental": {"broadcast_mode": False}},
+        ui={"ask_all": {"enabled": False}},
         context_management={
             "strategy": "heuristic",
             "karl": {

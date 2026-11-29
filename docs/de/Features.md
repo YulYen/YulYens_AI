@@ -105,7 +105,7 @@ Zwei verschiedene Benutzeroberflächen stehen zur Verfügung, auswählbar über 
 - **Terminal-UI** – Konsolenbasierte Chat-Anwendung mit farbig hervorgehobenen Rollen (Nutzer/KI). Bei Start wird die gewünschte Persona per Menü ausgewählt. Nutzereingaben werden direkt in der Konsole eingegeben, und die KI-Antwort erscheint tokenweise gestreamt. Es gibt einfache Befehle wie `exit` zum Beenden und `clear` für einen neuen Chatverlauf.
 - **Web-UI** – Webbasierte Oberfläche (Gradio), die im Browser verfügbar ist. Sie bietet eine grafische Persona-Auswahl (mit Avatar-Bildern) und ein Chat-Fenster für die Unterhaltung. Die KI-Antwort wird hier live im Verlauf angezeigt, während sie generiert wird. Standardmäßig horcht sie nur auf `127.0.0.1`, ist also nur vom eigenen Rechner aus erreichbar; für den Zugriff aus dem Netz muss `ui.web.host` bewusst umgestellt werden (und dann bitte mit Anmeldung, siehe unten).
 
-Optional kann ein **Ask-All/Broadcast-Modus** aktiviert werden (`ui.experimental.broadcast_mode: true`). Dann lässt sich eine Frage an alle Personas richten – im Terminal über die Ask-All-Option im Startmenü, in der Web-UI über die Ask-All-Kachel. Im Terminal antworten die Personas nacheinander; in der Web-UI laufen sie **parallel** und erscheinen **live tokenweise gestreamt** als Markdown-Abschnitt pro Persona. Ein echter Zeitgewinn setzt allerdings voraus, dass Ollama parallel bedient (`OLLAMA_NUM_PARALLEL` ≥ Zahl der Personas) — sonst reiht es die Anfragen doch wieder auf. Zurückschalten lässt sich das mit `ui.experimental.broadcast_parallel: false`:
+Mit **Ask-All** (`ui.ask_all.enabled`, Standard: an) lässt sich eine Frage an alle Personas richten – im Terminal über die Ask-All-Option im Startmenü, in der Web-UI über die Ask-All-Kachel. Im Terminal antworten die Personas nacheinander; in der Web-UI laufen sie **parallel** und erscheinen **live tokenweise gestreamt** als Markdown-Abschnitt pro Persona. Ein echter Zeitgewinn setzt allerdings voraus, dass Ollama parallel bedient (`OLLAMA_NUM_PARALLEL` ≥ Zahl der Personas) — sonst reiht es die Anfragen doch wieder auf. Zurückschalten lässt sich das mit `ui.ask_all.parallel: false`:
 
 ![Ask-All: Alle vier Personas beantworten dieselbe Frage](../screenshot_ask_all.png)
 
@@ -241,7 +241,7 @@ Ein **MCP-Server** stellt die Personas einem MCP-Client wie Claude Code als Werk
 
 - **`list_personas`** nennt jede Persona mit ihrer Kurzbeschreibung.
 - **`ask_persona(persona, question)`** fragt eine Persona und liefert ihre Antwort, über denselben Weg wie `/ask`: Guard auf Frage und Antwort, Wiki-Kontext, das eigene Solo-Modell der Persona. Jeder Aufruf ist ein neues Gespräch ohne Erinnerung an frühere Aufrufe. In der Gesprächs-Ablage steht es unter dem Kanal `mcp`.
-- **`ask_all(question)`** fragt alle Personas dasselbe und liefert Name → Antwort. Das Wiki wird einmal für alle abgefragt. Wie jede Ask-All-Runde wird das nicht aufgezeichnet, und `ui.experimental.broadcast_mode: false` schaltet es auch hier ab.
+- **`ask_all(question)`** fragt alle Personas dasselbe und liefert Name → Antwort. Das Wiki wird einmal für alle abgefragt. Wie jede Ask-All-Runde wird das nicht aufgezeichnet, und `ui.ask_all.enabled: false` schaltet es auch hier ab.
 
 Der Server zeichnet auch dann auf, wenn die Web-UI ohne Anmeldung nichts aufzeichnen würde. Er ist ein lokaler Kanal mit einem Nutzer, wie Terminal und API; seine Gespräche gehören `local`. Protokolliert wird nur in die Datei unter `logs/`, nicht auf die Konsole, denn die gehört dem Client.
 

@@ -34,7 +34,7 @@ def cfg():
     cfg = Config("config.yaml")
     cfg.ensemble = "classic"
     cfg.override("core", {"backend": "dummy"})
-    cfg.override("ui", {"experimental": {"broadcast_mode": True}})
+    cfg.override("ui", {"ask_all": {"enabled": True}})
     yield cfg
     Config.reset_instance()
 
@@ -101,9 +101,9 @@ def test_ask_all_answers_with_every_persona(tools):
 
 
 def test_ask_all_respects_the_broadcast_switch(cfg, tools):
-    cfg.override("ui", {"experimental": {"broadcast_mode": False}})
+    cfg.override("ui", {"ask_all": {"enabled": False}})
 
-    with pytest.raises(ToolError, match="broadcast_mode"):
+    with pytest.raises(ToolError, match="ask_all.enabled"):
         tools.ask_all(HARMLESS)
 
 

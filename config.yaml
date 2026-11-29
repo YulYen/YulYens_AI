@@ -45,9 +45,9 @@ core:
 # --- UI settings ---------------------------------------------------------------
 ui:
   type: web   # options: "web", "terminal", or null (= API only)
-  experimental:
-    broadcast_mode: true  # enable the ensemble broadcast toggle (TerminalUI, WebUI)
-    broadcast_parallel: true  # WebUI ask-all: stream all personas concurrently (needs OLLAMA_NUM_PARALLEL >= persona count for a real speedup)
+  ask_all:
+    enabled: true   # one question to all personas (TerminalUI, WebUI, MCP tool ask_all)
+    parallel: true  # WebUI: stream all personas concurrently (needs OLLAMA_NUM_PARALLEL >= persona count for a real speedup)
   web:
     # Standard ist Loopback: die App ist dann nur vom eigenen Rechner aus
     # erreichbar. Auf "0.0.0.0" stellen, wenn andere im Netz sie benutzen

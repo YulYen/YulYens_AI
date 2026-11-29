@@ -72,7 +72,7 @@ class PersonaTools:
         if not question:
             raise ToolError("question is empty")
         if not is_broadcast_enabled(Config()):
-            raise ToolError("ask_all is switched off (ui.experimental.broadcast_mode)")
+            raise ToolError("ask_all is switched off (ui.ask_all.enabled)")
 
         # Wie Terminal und WebUI: einmal für alle, und erst der Guard, dann das
         # Netz (#88). Die Absage selbst kommt aus jedem Streamer.

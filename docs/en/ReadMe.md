@@ -49,7 +49,7 @@ See also: [Features.md](Features.md)
 - **UI**:
   - `TerminalUI` for the CLI
   - `WebUI` (Gradio) with persona selection & avatars
-  - Optional ask-all broadcast mode (enable `ui.experimental.broadcast_mode`) via the Ask-All option in the terminal start menu and the Ask-All card in the web UI — replies are streamed token by token
+  - Ask-all (`ui.ask_all.enabled`, can be switched off) via the Ask-All option in the terminal start menu and the Ask-All card in the web UI — replies are streamed token by token
 - **API**: FastAPI server (`/ask` endpoint for one-shot questions, `/health` as liveness stub, `/healthz` as deep check)
 - **Context management**: long chat histories are compressed automatically — heuristically (default) or via LLM summarization ("Karl", `context_management.strategy: "karl"`)
 - **Email adapter**: optional IMAP/SMTP service that routes incoming mails to a persona and replies (details in [Features.md](Features.md))

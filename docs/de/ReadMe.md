@@ -47,7 +47,7 @@ siehe auch: [Features.md](Features.md)
 - **UI**:
   - `TerminalUI` für CLI
   - `WebUI` (Gradio) mit Persona-Auswahl & Avataren
-  - Optionaler Ask-All/Broadcast-Modus (per `ui.experimental.broadcast_mode`) über die Ask-All-Option im Terminal-Startmenü und die Ask-All-Kachel in der Web-UI — die Antworten werden tokenweise live gestreamt
+  - Ask-All (`ui.ask_all.enabled`, abschaltbar) über die Ask-All-Option im Terminal-Startmenü und die Ask-All-Kachel in der Web-UI — die Antworten werden tokenweise live gestreamt
 - **API**: FastAPI-Server (`/ask`-Endpoint für One-Shot-Fragen, `/health` als Liveness-Stub, `/healthz` als Deep-Check)
 - **Kontext-Management**: bei langen Chats wird die History automatisch komprimiert — heuristisch (Standard) oder per LLM-Zusammenfassung („Karl", `context_management.strategy: "karl"`)
 - **E-Mail-Adapter**: optionaler IMAP/SMTP-Dienst, der eingehende Mails einer Persona zuordnet und beantwortet (Details in [Features.md](Features.md))

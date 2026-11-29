@@ -125,7 +125,7 @@ def _terminal_ui() -> TerminalUI:
         texts=catalog,
         t=catalog.format,
         core={"model_name": "dummy"},
-        ui={"experimental": {"broadcast_mode": True}},
+        ui={"ask_all": {"enabled": True}},
     )
     ui = TerminalUI(factory=Mock(), config=cfg, wiki=WikiLookup())
     ui.file_exchange_enabled = True

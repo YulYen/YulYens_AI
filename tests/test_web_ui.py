@@ -113,7 +113,7 @@ def _create_web_ui(ui_config=None, texts=None):
     noch drehen konnte, und die Statuszeile las still den alten Wert.
     """
     if ui_config is None:
-        ui_config = {"experimental": {"broadcast_mode": True}}
+        ui_config = {"ask_all": {"enabled": True}}
 
     dummy_config = SimpleNamespace(
         core={"model_name": "standard:1"},
@@ -569,11 +569,7 @@ def test_reset_to_start_cancels_running_ask_all_broadcast():
 
 
 def test_on_submit_ask_all_sequential_fallback_via_config():
-    web_ui = _create_web_ui(
-        ui_config={
-            "experimental": {"broadcast_mode": True, "broadcast_parallel": False}
-        }
-    )
+    web_ui = _create_web_ui(ui_config={"ask_all": {"enabled": True, "parallel": False}})
     session = SessionContext()
 
     def fake_iter_broadcast_events(factory, question, *, context_messages=None):
@@ -668,7 +664,7 @@ def test_the_verdict_runs_after_the_real_parallel_broadcast():
     Event des Aufrufers als sein eigenes Abschaltsignal und setzte es im
     `finally` — auch beim normalen Ende. Das Fazit lief hinter
     `not stop.is_set()` und wurde in der ausgelieferten Konfiguration
-    (`broadcast_parallel: true`) deshalb **nie** erreicht, ohne ein Geräusch.
+    (`ui.ask_all.parallel: true`) deshalb **nie** erreicht, ohne ein Geräusch.
     Der Test daneben hat das nicht gesehen, weil seine Attrappe das Event nicht
     anfasste: er prüfte den Handler gegen einen Broadcast, den es nicht gibt.
     """
@@ -1723,9 +1719,7 @@ def _ask_all_web_ui():
     # `web_ui.features = replace(...)` erreichte ihn nicht mehr — dieselbe
     # Falle wie bei `_t` (siehe `_create_web_ui`).
     return _create_web_ui(
-        ui_config={
-            "experimental": {"broadcast_mode": True, "broadcast_parallel": False}
-        },
+        ui_config={"ask_all": {"enabled": True, "parallel": False}},
         texts=Texts("de"),
     )
 
@@ -1900,7 +1894,7 @@ def test_persona_selection_stamps_the_user_into_meta():
 def test_page_load_reads_the_identity_from_the_request():
     web_ui = _create_web_ui(
         ui_config={
-            "experimental": {"broadcast_mode": True},
+            "ask_all": {"enabled": True},
             "web": {"auth": {"provider": "local", "users": {"yulyen": "pw"}}},
         }
     )

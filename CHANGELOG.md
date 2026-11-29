@@ -32,6 +32,16 @@ in them turns out to be wrong, it gets corrected in a later entry.
 
 ### Breaking
 
+- **Ask-all is no longer "experimental" and has moved to `ui.ask_all`.**
+  `ui.experimental.broadcast_mode` is now `ui.ask_all.enabled`,
+  `ui.experimental.broadcast_parallel` is now `ui.ask_all.parallel`; the
+  `ui.experimental` block is gone. The old keys are **not** read any more:
+  if your `config.local.yaml` sets them, the start logs a warning about an
+  unknown key and `--doctor` and `/healthz` report it — rename them. Shipped
+  default is unchanged (ask-all on, parallel streaming on). **If you had
+  switched ask-all off** with `broadcast_mode: false`, it is back on until you
+  set `ui.ask_all.enabled: false`.
+
 - **The app is now an installable package and starts with
   `python -m yulyen_ai`.** `python src/launch.py` no longer exists. After
   pulling, run **`pip install -e .`** once in your virtual environment (it

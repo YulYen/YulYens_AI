@@ -107,7 +107,7 @@ Two different user interfaces are available and can be selected via the configur
 - **Terminal UI** – A console-based chat application with color-highlighted roles (user/AI). When launched, the desired persona is picked from a menu. User input is entered directly in the console, and the AI response is streamed token by token. Simple commands like `exit` end the session and `clear` starts a fresh chat history.
 - **Web UI** – A browser-based interface (Gradio). It offers a graphical persona selection (with avatar images) and a chat window for the conversation. The AI response is displayed live as it is generated. By default it listens on `127.0.0.1` only, so it is reachable from your own machine alone; network access requires deliberately changing `ui.web.host` (and then please with a login, see below).
 
-An optional **Ask-All/Broadcast mode** can be enabled (`ui.experimental.broadcast_mode: true`). This sends a question to all personas—via the Ask-All option in the terminal start menu and through the Ask-All card in the web UI. In the terminal the personas answer one after another; in the web UI they run **concurrently** and appear **streamed live token by token**, one markdown section per persona. A real speed-up does require Ollama to serve requests in parallel (`OLLAMA_NUM_PARALLEL` ≥ number of personas) — otherwise it queues them up again. Fall back with `ui.experimental.broadcast_parallel: false`:
+**Ask-All** (`ui.ask_all.enabled`, on by default) sends a question to all personas—via the Ask-All option in the terminal start menu and through the Ask-All card in the web UI. In the terminal the personas answer one after another; in the web UI they run **concurrently** and appear **streamed live token by token**, one markdown section per persona. A real speed-up does require Ollama to serve requests in parallel (`OLLAMA_NUM_PARALLEL` ≥ number of personas) — otherwise it queues them up again. Fall back with `ui.ask_all.parallel: false`:
 
 ![Ask-All: all four personas answer the same question](../screenshot_ask_all.png)
 
@@ -240,7 +240,7 @@ An **MCP server** offers the personas as tools to an MCP client such as Claude C
 
 - **`list_personas`** names each persona with its short description.
 - **`ask_persona(persona, question)`** asks one persona and returns its answer, along the same path as `/ask`: guard on question and answer, wiki context, the persona's own solo model. Every call is a new conversation without memory of earlier calls. The conversation store lists it under the channel `mcp`.
-- **`ask_all(question)`** asks every persona the same question and returns name → answer. The wiki is looked up once for all of them. Like every ask-all round it is not recorded, and `ui.experimental.broadcast_mode: false` turns it off here too.
+- **`ask_all(question)`** asks every persona the same question and returns name → answer. The wiki is looked up once for all of them. Like every ask-all round it is not recorded, and `ui.ask_all.enabled: false` turns it off here too.
 
 The server records even where the web UI would not record without a login. It is a local channel with a single user, like the terminal and the API; its conversations belong to `local`. It logs to the file under `logs/` only, not to the console, because the console belongs to the client.
 
