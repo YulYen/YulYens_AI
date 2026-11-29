@@ -324,7 +324,7 @@ def _list_ensembles() -> int:
         return 1
 
     print("  Start:  python -m yulyen_ai -e <name>")
-    print("  z. B.:  python -m yulyen_ai -e examples/spaceship_crew\n")
+    print("  z. B.:  python -m yulyen_ai -e examples/coding_team\n")
     return 0
 
 

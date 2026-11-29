@@ -233,10 +233,10 @@ python -m yulyen_ai -e classic
 
 Mit dem Parameter `--ensemble` (Kurzform `-e`) wird festgelegt, welches Ensemble gestartet wird.
 `classic` ist die Standardwahl für den regulären Betrieb. Für ein alternatives Beispiel-Ensemble wie
-`spaceship_crew` lässt sich der Start wie folgt ausführen:
+`coding_team` lässt sich der Start wie folgt ausführen:
 
 ```bash
-python -m yulyen_ai -e examples/spaceship_crew
+python -m yulyen_ai -e examples/coding_team
 ```
 
 Der Name ist ein Pfad unterhalb von `ensembles/` und wird **immer mit Schrägstrich** geschrieben,
@@ -266,8 +266,8 @@ Yul Yen — Verfügbare Ensembles
   classic
       Personas: LEAH (featured), DORIS, PETER, POPCORN
       Sprachen: de, en
-  examples/spaceship_crew
-      Personas: CAPTAIN_SELINA (featured), ZETA_FLUX, ELIAS_MOREL, LYRA_VEX
+  examples/coding_team
+      Personas: ADA (featured), ZETA, ELI, LYRA
       Sprachen: de, en
 ```
 

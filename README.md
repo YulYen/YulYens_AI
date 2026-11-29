@@ -26,7 +26,7 @@ Vier deutschsprachige Personas (LEAH, DORIS, PETER und POPCORN) mit eigenen Char
 - **Spracheingabe** in der Web-UI: Mikrofon neben dem Eingabefeld, Transkript per faster-whisper (opt-in)
 - **E-Mail-Adapter** (opt-in): Personas per IMAP/SMTP anschreiben
 - **Security-Guard**: Prompt-Injection-Schutz, PII-Filter, Wrongdoing-Guardrail mit Session-Lock
-- **Austauschbare Ensembles**: das Standard-Ensemble `classic` und die Beispiel-Crew `examples/spaceship_crew` liegen bei — Übersicht per `python -m yulyen_ai --list-ensembles`
+- **Austauschbare Ensembles**: das Standard-Ensemble `classic` und das Beispiel-Team `examples/coding_team` liegen bei — Übersicht per `python -m yulyen_ai --list-ensembles`
 - **Antwort-Feedback**: 👍/👎 pro Antwort, gesammelt in `data/feedback_votes.jsonl` (neben der Ablage, nicht in `logs/`) als Datenbasis für Auswertung und Finetuning
 - **Setup-Doktor**: `python -m yulyen_ai --doctor` prüft Ollama, Modell, spaCy, Kiwix und VRAM mit konkreten Fix-Hinweisen
 
@@ -83,14 +83,14 @@ Welches gestartet wird, entscheidet `-e`. Drei Ensembles liegen im Repo:
 |---|---|---|
 | `classic` | LEAH, DORIS, PETER, POPCORN | Standard-Besetzung: warmherzig, bodenständig, sachlich, verspielt |
 | `examples/classic_ministral14b` | LEAH, DORIS, PETER, POPCORN | dieselbe Besetzung, abgestimmt auf `ministral-3:14b` — für Karten mit 12–16 GB, zusammen mit `core.model_name: "ministral-3:14b"` |
-| `examples/spaceship_crew` | CAPTAIN_SELINA, ZETA_FLUX, ELIAS_MOREL, LYRA_VEX | Crew des Raumschiffs *Aurora-One* — Kommandantin, Chefingenieurin, Navigator, Diplomatin |
+| `examples/coding_team` | ADA, ZETA, ELI, LYRA | Software-Team — Architektin, Entwicklerin, Reviewer, Designerin; solo auf `qwen3.8:27b`, im Orchester auf `core.model_name` |
 
 ```bash
 python -m yulyen_ai --list-ensembles              # welche gibt es?
-python -m yulyen_ai -e examples/spaceship_crew    # Beispiel-Crew starten
+python -m yulyen_ai -e examples/coding_team       # Beispiel-Team starten
 ```
 
-![Spaceship-Crew: Persona-Auswahl mit der Crew der Aurora-One](docs/screenshot_spaceship_crew.png)
+![Coding-Team: Persona-Auswahl mit ADA, ZETA, ELI und LYRA](docs/screenshot_coding_team.png)
 
 Eigene Ensembles brauchen keinen Code, nur YAML und Bilder —
 siehe [Eigenes Ensemble anlegen](docs/de/Ensemble_hinzufuegen.md).

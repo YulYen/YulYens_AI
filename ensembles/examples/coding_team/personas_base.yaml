@@ -1,0 +1,39 @@
+personas:
+  # Ein Software-Team als Beispiel-Ensemble: Architektur, Entwicklung, Review,
+  # Design. Gedacht vor allem für Ask-All mit Fazit (eine Frage, vier
+  # Blickwinkel) und den AI-Dialog zwischen ZETA und ELI.
+  #
+  # Die Temperaturen sind Startwerte, nicht gemessen. Wer nachstimmt, zählt mit
+  # festen Seeds nach (Lab: `python -m yulyen_lab tasting`).
+  #
+  # `model:` gilt nur fürs Solo, das Gespräch zu zweit (#85). Ask-All, Fazit
+  # und AI-Dialog spielen auf `core.model_name`. Wer das ganze Team auf Qwen
+  # will, setzt dort `core.model_name: "qwen3.8:27b"` (config.local.yaml) oder
+  # wechselt den Default in der WebUI über die Profi-Option.
+  #
+  # qwen3.8:27b ist ein dichtes Modell mit rund 18 GB — auf einer 16-GB-Karte
+  # läuft ein Teil auf der CPU, das kostet bei einem dichten Modell spürbar
+  # mehr Tempo als beim MoE gemma4:26b. Dann num_ctx auf 8192 senken oder eine
+  # kleinere Quantisierung ziehen.
+  - name: ADA
+    model: "qwen3.8:27b"
+    llm_options:
+      temperature: 0.4
+      num_ctx: 16384
+    defaults:
+      featured: true
+  - name: ZETA
+    model: "qwen3.8:27b"
+    llm_options:
+      temperature: 0.6
+      num_ctx: 16384
+  - name: ELI
+    model: "qwen3.8:27b"
+    llm_options:
+      temperature: 0.2
+      num_ctx: 16384
+  - name: LYRA
+    model: "qwen3.8:27b"
+    llm_options:
+      temperature: 0.7
+      num_ctx: 16384

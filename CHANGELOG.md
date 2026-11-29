@@ -73,6 +73,22 @@ in them turns out to be wrong, it gets corrected in a later entry.
   `briefing:`, rename it to `rss:`** — otherwise the feeds are off, the start
   logs an unknown section and `--doctor` reports it.
 
+- **The sample ensemble `examples/spaceship_crew` is gone.** Its place is
+  taken by `examples/coding_team` (see Added), which reuses the four avatar
+  images. **If you start with `-e examples/spaceship_crew`** or have
+  `ensemble: "examples/spaceship_crew"` in your config, switch to another
+  ensemble; the crew itself remains in release `v3.0.0`.
+
+### Added
+
+- **Sample ensemble `examples/coding_team`**: a small software team — ADA
+  (architect), ZETA (developer), ELI (reviewer) and LYRA (UX/UI designer).
+  Solo, each of them answers with `qwen3.8:27b`, so run
+  `ollama pull qwen3.8:27b` first; Ask-All, the summary and the AI dialogue
+  stay on `core.model_name`. For the whole team on Qwen, set
+  `core.model_name: "qwen3.8:27b"` or switch via the advanced option. The model
+  is dense and about 18 GB, so on a 16 GB card expect slower answers.
+
 ### Removed
 
 - `modelfiles/` (Ollama Modelfiles for models the project no longer uses) and

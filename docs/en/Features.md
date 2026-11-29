@@ -49,9 +49,9 @@ An ensemble bundles personas together with their system prompts, LLM options (te
 
 - **`classic`** — LEAH, DORIS, PETER, POPCORN (default, `python -m yulyen_ai -e classic`)
 - **`examples/classic_ministral14b`** — the same four, with the temperatures and prompts tuned for `ministral-3:14b` (the state before the switch to `gemma4:26b`). Meant for cards with 12–16 GB of VRAM: set `core.model_name: "ministral-3:14b"` in `config.local.yaml`, then run `python -m yulyen_ai -e examples/classic_ministral14b`
-- **`examples/spaceship_crew`** — the crew of the starship *Aurora-One*: CAPTAIN_SELINA (composed commander), ZETA_FLUX (sarcastic chief engineer), ELIAS_MOREL (poetic navigator) and LYRA_VEX (alien diplomat). Start with `python -m yulyen_ai -e examples/spaceship_crew`
+- **`examples/coding_team`** — a small software team: ADA (architecture, options with one recommendation), ZETA (development, runnable code), ELI (review, findings by severity) and LYRA (design, the user's point of view). It shines in Ask-All with a summary and in the AI dialogue between ZETA and ELI. Solo, the team plays on `qwen3.8:27b` (`ollama pull qwen3.8:27b`); Ask-All, the summary and the AI dialogue run on `core.model_name` as always. To put the whole team on Qwen, set `core.model_name: "qwen3.8:27b"` in `config.local.yaml` or switch the model via the advanced option. The model is dense and about 18 GB — on a 16 GB card part of it runs on the CPU and answers arrive noticeably slower. Start with `python -m yulyen_ai -e examples/coding_team`
 
-![Spaceship crew: persona selection showing the crew of the Aurora-One](../screenshot_spaceship_crew.png)
+![Coding team: persona selection with ADA, ZETA, ELI and LYRA](../screenshot_coding_team.png)
 
 `python -m yulyen_ai --list-ensembles` lists the available ensembles — with personas, bundled locales and the exact name `-e` expects. The ensemble name is a path below `ensembles/` and is always written with forward slashes. Building your own takes no code, just YAML and images: see [Adding a custom ensemble](Adding_an_ensemble.md).
 
