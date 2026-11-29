@@ -53,6 +53,9 @@ class CoreSection(BaseModel):
     keep_alive: int | None = None
     warm_up: bool | None = None
     include_date: bool | None = None
+    # Darf das Ensemble Modelle bestimmen (#105)? default_model: und model: je
+    # Persona. Default true; false = alles auf model_name (config/models.py).
+    allow_ensemble_models: bool | None = None
     # Nach Modellnamen geschlüsselt — Daten, kein Schema. Bewusst ein flaches
     # Mapping: hier steigt die Rekursion nicht ein (siehe _extra_key_problems).
     knowledge_cutoffs: dict[str, Any] | None = None
@@ -341,6 +344,10 @@ class PersonasBase(BaseModel):
     model_config = _ALLOW_EXTRA
 
     personas: list[BasePersona] = Field(min_length=1)
+    # Gemeinsames Modell des Ensembles (#105): Orchester, Fazit, Gast und jede
+    # Persona ohne eigenes. Gilt nur, solange core.allow_ensemble_models es
+    # erlaubt (config/models.py).
+    default_model: str | None = None
 
 
 class LocalizedPersona(BaseModel):
@@ -431,6 +438,11 @@ def validate_ensemble(ensemble_dir: Path, language: str) -> list[str]:
         base = PersonasBase.model_validate(base_raw)
     except ValidationError as exc:
         return _format_errors(exc, where=str(base_file))
+
+    # Unbekannte Keys auf oberster Ebene (#105): ein ``default_modell:`` liefe
+    # sonst still als „kein Ensemble-Modell" durch.
+    for key in sorted(base.model_extra or {}):
+        problems.append(f"{base_file}: unbekannte Einstellung '{key}' — Tippfehler?")
 
     # Unbekannte Keys je Persona (#106): ein ``thinking: true`` statt
     # ``think: true`` liefe sonst still als „denkt nicht" durch. Nur diese

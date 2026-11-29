@@ -858,7 +858,7 @@ def test_available_models_dummy_backend_skips_request():
     mock_fetch.assert_not_called()
 
 
-def test_on_model_selected_overrides_config_and_rebuilds_streamer():
+def test_on_model_selected_switches_the_default_and_rebuilds_streamer():
     web_ui = _create_web_ui()
     session = SessionContext()
     web_ui.cfg.override = Mock()
@@ -866,7 +866,10 @@ def test_on_model_selected_overrides_config_and_rebuilds_streamer():
 
     update, _orchestra = web_ui._on_model_selected(session, "neu:1", "")
 
-    web_ui.cfg.override.assert_called_once_with("core", {"model_name": "neu:1"})
+    # Über die Factory, nicht über die Config (#105): core.model_name bleibt,
+    # was der Betreiber eingetragen hat.
+    web_ui.factory.choose_default_model.assert_called_once_with("neu:1")
+    web_ui.cfg.override.assert_not_called()
     web_ui.factory.get_streamer_for_persona.assert_called_once_with("Karl")
     assert update["visible"] is True
 
@@ -879,7 +882,10 @@ def test_on_model_selected_without_persona_keeps_streamer_none():
 
     update, _orchestra = web_ui._on_model_selected(session, "neu:1", "")
 
-    web_ui.cfg.override.assert_called_once_with("core", {"model_name": "neu:1"})
+    # Über die Factory, nicht über die Config (#105): core.model_name bleibt,
+    # was der Betreiber eingetragen hat.
+    web_ui.factory.choose_default_model.assert_called_once_with("neu:1")
+    web_ui.cfg.override.assert_not_called()
     web_ui.factory.get_streamer_for_persona.assert_not_called()
     assert session.streamer is None
     assert update["visible"] is True
@@ -892,7 +898,7 @@ def test_on_model_selected_empty_choice_is_noop():
 
     update, _orchestra = web_ui._on_model_selected(session, "", "")
 
-    web_ui.cfg.override.assert_not_called()
+    web_ui.factory.choose_default_model.assert_not_called()
     assert update["visible"] is False
 
 

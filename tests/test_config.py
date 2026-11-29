@@ -328,8 +328,10 @@ def test_coding_team_ensemble_resolves_with_forward_slashes():
         names = [p["name"] for p in personas]
         assert names == ["ADA", "ZETA", "ELI", "LYRA"]
         assert all(p["prompt"] for p in personas)
-        # Das Team spielt solo auf Qwen, im Orchester auf core.model_name (#85).
-        assert {p["model"] for p in personas} == {"qwen3.8:27b"}
+        # Das ganze Team spielt auf Qwen, über default_model: statt model:
+        # je Persona (#105).
+        assert {p["model"] for p in personas} == {None}
+        assert personas_mod.get_default_model() == "qwen3.8:27b"
     finally:
         personas_mod._parse_persona_files.cache_clear()
         Config.reset_instance()

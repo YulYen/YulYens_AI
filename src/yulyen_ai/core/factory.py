@@ -5,6 +5,7 @@ import time
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+import yulyen_ai.config.models as models
 import yulyen_ai.config.personas as personas
 from yulyen_ai.auth import AuthProvider, build_auth_provider
 from yulyen_ai.config.config_singleton import Config
@@ -49,6 +50,8 @@ class AppFactory:
         self._store: ConversationStore | None = None
         self._auth: AuthProvider | None = None
         self._warmed_up = False
+        # Profi-Wahl des gemeinsamen Modells (#105); None = keine.
+        self._model_choice: str | None = None
 
     # --------- Lazy‑Singleton Getter ---------
     def get_config(self) -> Config:
@@ -122,21 +125,32 @@ class AppFactory:
         return True
 
     def default_model(self) -> str:
-        """Das gemeinsame Modell: Orchester, Gast und jede Persona ohne eigenes."""
-        return str(self._cfg.core.get("model_name", ""))
+        """Das gemeinsame Modell: Orchester, Gast und jede Persona ohne eigenes.
+
+        Die Profi-Wahl, sonst ``default_model:`` des Ensembles, sonst
+        ``core.model_name`` — die Regel steht in ``config/models.py`` (#105).
+        """
+        return self._model_choice or models.shared_model(self._cfg)
+
+    def choose_default_model(self, model_name: str) -> None:
+        """Profi-Option der WebUI: das gemeinsame Modell bis zum Neustart wechseln.
+
+        Schlägt das Ensemble-Modell und ``core.model_name`` (#105). Eigene
+        Solo-Modelle einzelner Personas bleiben, wie sie sind. Bewusst hier
+        und nicht per ``cfg.override``: ``core.model_name`` ist, was der
+        Betreiber eingetragen hat — die Wahl im Dropdown ist Laufzeitzustand.
+        """
+        self._model_choice = (model_name or "").strip() or None
 
     def solo_model(self, persona_name: str) -> str:
         """Das Modell, mit dem eine Persona **solo** antwortet (#85).
 
         Ihr eigenes ``model`` aus ``personas_base.yaml``, sonst der Default. Ein
         Name außerhalb des Ensembles (Gast, Self-Talk-Meta) bekommt den Default
-        — der Gast hat bewusst kein eigenes Modell.
+        — der Gast hat bewusst kein eigenes Modell. Mit
+        ``core.allow_ensemble_models: false`` immer der Default (#105).
         """
-        try:
-            own = personas.get_model(persona_name)
-        except ValueError:
-            own = None
-        return own or self.default_model()
+        return models.persona_model(self._cfg, persona_name) or self.default_model()
 
     def persona_thinks(self, persona_name: str) -> bool:
         """Darf das Modell für diese Persona denken (#106)?
@@ -230,7 +244,7 @@ class AppFactory:
             logging.debug("Warm-up skipped: dummy backend needs no preload.")
             return
 
-        model_name = core_cfg["model_name"]
+        model_name = self.default_model()
         try:
             llm_core = self._create_llm_core(backend, core_cfg.get("ollama_url"))
         except Exception:

@@ -12,7 +12,7 @@ All ensembles live in [`ensembles/`](../../ensembles). A typical ensemble contai
 - `locales/<language>/personas.yaml` – Language-specific descriptions, prompts, and metadata
 - `static/personas/<NAME>/{thumb.webp,full.webp}` – (optional) avatar images for the web UI
 
-> 💡 Tip: The sample ensemble [`ensembles/examples/coding_team`](../../ensembles/examples/coding_team) shows a complete example structure with localization (de/en), avatar images and a solo model per persona (`model:`). Launch it via `python -m yulyen_ai -e examples/coding_team`.
+> 💡 Tip: The sample ensemble [`ensembles/examples/coding_team`](../../ensembles/examples/coding_team) shows a complete example structure with localization (de/en), avatar images and a shared model for the whole team (`default_model:`). Launch it via `python -m yulyen_ai -e examples/coding_team`.
 
 ## Step-by-step instructions
 
@@ -24,10 +24,11 @@ All ensembles live in [`ensembles/`](../../ensembles). A typical ensemble contai
    Adjust the folder name (stick to lowercase letters plus `_` or `-`). Remove languages you do not plan to support.
 
 2. **Update `personas_base.yaml`**
+   - `default_model` (optional, top level next to `personas:`) sets the **ensemble's shared model**: orchestra, summary, guests and every persona without its own `model`. It wins over `core.model_name` unless the operator switches that off with `core.allow_ensemble_models: false`. See [One model for the whole ensemble](Features.md#one-model-for-the-whole-ensemble-default_model).
    - List every persona under `personas:`.
    - `name` must be unique and also matches the directory used for images.
    - `llm_options` overrides global defaults such as temperature, seed, or `num_ctx`.
-   - `model` (optional) gives the persona **its own model for solo chats** (one-on-one). In the orchestra (Ask-All, AI dialog) it still plays on `core.model_name`. See [Solo and Orchestra](Features.md#solo-and-orchestra).
+   - `model` (optional) gives the persona **its own model for solo chats** (one-on-one). In the orchestra (Ask-All, AI dialog) it still plays on the shared model (`default_model` or `core.model_name`). See [Solo and Orchestra](Features.md#solo-and-orchestra).
    - `think: true` (optional, default `false`) lets the persona's model **think before answering**, wherever it speaks (solo, Ask-All, AI dialog); the summary and guests never think. The thinking is discarded, not shown, and the first character only arrives afterwards, often after half a minute or more. See [Letting a persona think](Features.md#letting-a-persona-think-think).
    - `defaults.featured: true` marks a persona as the default selection in the web UI.
    - `--doctor` reports any other key at this level as unknown (typos such as `thinking:`).

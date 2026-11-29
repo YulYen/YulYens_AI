@@ -65,10 +65,12 @@ def main(argv: list[str] | None = None) -> int:
     cfg.ensemble = args.ensemble
     cfg.override("core", {"keep_alive": args.keep_alive})
 
-    model = cfg.core["model_name"]
+    factory = AppFactory()
+    # Das Modell, das wirklich spielt — mit default_model: des Ensembles (#105).
+    model = factory.default_model()
     print(f"Wärme {model} vor …", flush=True)
     started = time.monotonic()
-    AppFactory().warm_up_model()
+    factory.warm_up_model()
     print(
         f"Fertig nach {time.monotonic() - started:.0f} s. "
         f"Ollama hält {model} für {args.keep_alive} s."

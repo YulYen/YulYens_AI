@@ -18,6 +18,7 @@ from pathlib import Path
 
 import requests
 
+from yulyen_ai.config import models
 from yulyen_ai.core.utils import wiki_mode_enabled
 
 CRITICAL = "critical"
@@ -317,14 +318,17 @@ def check_model_fits_vram(
     return CheckResult("model_vram", False, WARNING, detail)
 
 
-def _solo_models(default_model: str) -> dict[str, str]:
+def _solo_models(default_model: str, allowed: bool = True) -> dict[str, str]:
     """Persona → eigenes Solo-Modell, nur wo es vom Default abweicht (#85).
 
     Ohne lesbares Ensemble gibt es nichts zu prüfen — das meldet bereits die
-    Schema-Prüfung, eine zweite Fehlermeldung hier wäre nur Lärm.
+    Schema-Prüfung, eine zweite Fehlermeldung hier wäre nur Lärm. Mit
+    ``core.allow_ensemble_models: false`` auch nicht: dann wird keins gespielt.
     """
     from yulyen_ai.config import personas
 
+    if not allowed:
+        return {}
     try:
         names = personas.get_all_persona_names()
         models = {name: personas.get_model(name) for name in names}
@@ -338,7 +342,9 @@ def _solo_models(default_model: str) -> dict[str, str]:
     }
 
 
-def _thinking_personas(default_model: str) -> dict[str, list[str]]:
+def _thinking_personas(
+    default_model: str, allowed: bool = True
+) -> dict[str, list[str]]:
     """Persona mit ``think: true`` → die Modelle, auf denen sie spricht (#106).
 
     Das eigene Solo-Modell (#85) und das gemeinsame des Orchesters — ``think``
@@ -348,7 +354,7 @@ def _thinking_personas(default_model: str) -> dict[str, list[str]]:
 
     try:
         names = [n for n in personas.get_all_persona_names() if personas.get_think(n)]
-        solo = {name: personas.get_model(name) for name in names}
+        solo = {name: personas.get_model(name) if allowed else None for name in names}
     except Exception:  # noqa: BLE001 — Diagnose darf nicht selbst abbrechen
         logging.debug("think-Personas nicht lesbar", exc_info=True)
         return {}
@@ -419,10 +425,13 @@ def think_checks(cfg) -> list[CheckResult]:
     if backend != "ollama":
         return []
     url = core.get("ollama_url", "")
+    thinking = _thinking_personas(
+        models.shared_model(cfg), models.ensemble_models_allowed(cfg)
+    )
     return [
         check_think_support(url, persona, model)
-        for persona, models in _thinking_personas(core.get("model_name", "")).items()
-        for model in models
+        for persona, persona_models in thinking.items()
+        for model in persona_models
     ]
 
 
@@ -457,11 +466,16 @@ def run_checks(cfg, *, include_vram: bool = True) -> list[CheckResult]:
         reachable = check_ollama_reachable(url)
         results.append(reachable)
         if reachable.ok:
-            results.append(check_model_available(url, core.get("model_name", "")))
-            results.append(check_model_fits_vram(url, core.get("model_name", "")))
+            # Geprüft wird das Modell, das wirklich spielt (#105): mit
+            # default_model: des Ensembles ist core.model_name womöglich gar
+            # nicht im Einsatz, ein fehlendes Ensemble-Modell aber kritisch.
+            shared = models.shared_model(cfg)
+            results.append(check_model_available(url, shared))
+            results.append(check_model_fits_vram(url, shared))
             # Solo-Modelle (#85): fehlt eins, scheitert genau das Solo dieser
             # Persona — so hart wie das Default-Modell, nur später.
-            for persona, model in _solo_models(core.get("model_name", "")).items():
+            solo = _solo_models(shared, models.ensemble_models_allowed(cfg))
+            for persona, model in solo.items():
                 check = check_model_available(url, model)
                 results.append(
                     CheckResult(

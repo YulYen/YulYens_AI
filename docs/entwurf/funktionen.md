@@ -43,6 +43,50 @@ antwortet je nach Bereich mit einem anderen Modell. Was dabei leicht umfällt:
 5. **Die Profi-Option wechselt den Default**, nicht die Solo-Modelle; die
    Orchester-Überschrift zieht beim Wechsel mit.
 
+> **Hinweis 2026-11-29 (#105):** „Orchester = `core.model_name`" oben heißt
+> seither „Orchester = das gemeinsame Modell" — und das kann aus dem Ensemble
+> kommen.
+
+### Das Ensemble bestimmt das Modell, wenn der Betreiber es erlaubt (#105)
+
+Ein Ensemble darf auch das **gemeinsame** Modell vorschlagen (`default_model:`
+auf oberster Ebene von `personas_base.yaml`). Anlass: `-e examples/coding_team`
+spielte solo auf Qwen, Ask-All und AI-Dialog aber auf `gemma4:26b`.
+
+**Rangfolge:** Profi-Wahl > Ensemble (`model:` fürs Solo, `default_model:`
+für alles andere) > `core.model_name`. **Ausschalten** kann der Betreiber das
+Ensemble mit `core.allow_ensemble_models: false`; dann spielt alles auf
+`core.model_name`, auch die Solo-Modelle fallen weg. Ein Schalter für beides,
+nicht zwei: Persona-Modelle wollen, das Ensemble-Default aber nicht, ist
+konstruiert, und vier Kombinationen wären vier Fälle zum Testen.
+
+**Warum ein Schalter statt einer Rangfolge der Dateien** („`config.local.yaml`
+schlägt das Ensemble"): In `config.yaml` steht *immer* ein `core.model_name`.
+Ob er bewusst gesetzt ist oder nur der ausgelieferte Default, sieht nach dem
+Deep-Merge niemand mehr. Der Schalter sagt, was der Betreiber will.
+
+Was dabei leicht umfällt:
+
+1. **Welches Modell spielt, entscheidet `config/models.py`** (gemeinsam,
+   Solo, Schalter) plus die Profi-Wahl in `AppFactory.default_model()`. **Nie
+   `core.model_name` direkt lesen**, um das gespielte Modell zu zeigen oder zu
+   laden — vorher taten das WebUI (Begrüßung, Orchester-Überschrift, Profi-
+   Dropdown), Terminal, Warm-up, `warmup_ping.py` und `--doctor`; mit einem
+   `default_model:` hätten sie alle das falsche Modell genannt bzw. geladen.
+   `core.model_name` ist nur noch, was der Betreiber eingetragen hat.
+2. **Die Profi-Option schreibt nicht mehr in die Config**, sondern in die
+   Factory (`choose_default_model`). Mit `cfg.override("core", …)` hätte sie
+   nur `core.model_name` gewechselt, und das Ensemble-Modell hätte sie
+   überstimmt. Wie vorher gilt sie prozessweit bis zum Neustart.
+3. **`--doctor`/`/healthz` prüfen das Modell, das spielt.** `ollama_model`
+   meint das gemeinsame Modell, nicht `core.model_name`; bei `false` fallen
+   die `solo_model[…]`-Zeilen weg, weil nichts davon gespielt wird.
+4. **Ein Persona-`model:` gleich dem `default_model:` ist kein Solist** — das
+   Coding-Team trägt deshalb kein `model:` mehr je Persona.
+5. **Das Lab** setzt das Modell per `cfg.override("core", {"model_name": …})`.
+   Bei einem Ensemble mit `default_model:` greift das nicht mehr; dort braucht
+   das Lab `allow_ensemble_models: false` oder eine Ensemble-Kopie.
+
 Offen gelassen: eigene `llm_options` je Modell (Temperatur und Prompt sind auf
 das 14B abgestimmt und gelten auch fürs Solo-Modell).
 

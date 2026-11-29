@@ -84,7 +84,7 @@ class TerminalUI:
         """Asks the user for the desired persona and configures the streamer."""
         names = get_all_persona_names()
         # Solo (#85): das eigene Modell steht nur dort, wo es abweicht.
-        default = str(self.config.core.get("model_name", ""))
+        default = str(self.factory.default_model())
         solo_models = {
             name: model
             for name in names
@@ -150,7 +150,7 @@ class TerminalUI:
             print(
                 self._t(
                     "terminal_start_menu_orchestra_heading",
-                    model_name=str(self.config.core.get("model_name", "")),
+                    model_name=str(self.factory.default_model()),
                 )
             )
             print(self.texts["terminal_start_menu_self_talk_option"])
@@ -222,7 +222,7 @@ class TerminalUI:
             "model": (
                 str(self.factory.solo_model(self.bot))
                 if self.bot
-                else str(self.config.core.get("model_name"))
+                else str(self.factory.default_model())
             ),
             "persona": self.bot or "",
             "app": "terminal",
