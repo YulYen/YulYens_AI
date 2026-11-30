@@ -25,9 +25,9 @@ die das Projekt teuer erkauft hat und die man beim Umbau leicht umdreht.
 
 4. **Hinweis-Bubbles bleiben aus der LLM-History heraus.** Wiki-Hinweis,
    RSS-Hinweis, Kompressionswarnung stehen in derselben Spalte wie eine Antwort,
-   sind aber keine — und genau daran erkennt der Vote-Kanal sie (#40). Wer eine
-   neue Hinweis-Bubble einführt, bekommt den Schutz geschenkt, solange er sie
-   nicht ins Kontextfenster gibt.
+   sind aber keine: Das Modell soll sie nicht als eigenes Gesagtes lesen, und
+   die Ablage spiegelt die History, nicht die Anzeige. Wer eine neue
+   Hinweis-Bubble einführt, gibt sie nicht ins Kontextfenster.
 
 **Die RSS-Schalter werden abgeleitet, nicht mitgeführt.** Vorher standen
 `rss_cache`, `rss_enabled` und `briefing_enabled` als drei Felder nebeneinander,
@@ -394,7 +394,7 @@ class ChatController:
 
         Liefert den Hinweis für die Anzeige — oder ``None``, wenn nichts
         injiziert wurde. Der Hinweis ist Beiwerk und landet **nicht** in der
-        LLM-History; genau daran erkennt der Vote-Kanal ihn (#40).
+        LLM-History.
         """
         if not self.rss_enabled:
             return None

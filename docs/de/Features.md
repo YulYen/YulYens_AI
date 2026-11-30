@@ -1,5 +1,41 @@
 # Funktionalitäten
 
+## Status der Funktionen
+
+Nicht jede Funktion wird gleich gepflegt. Die Spalte sagt, worauf man sich
+verlassen kann:
+
+| Status | Bedeutung |
+|---|---|
+| ✅ Standard | gepflegt, dokumentiert, getestet; ein Bruch nur mit einem MAJOR-Release |
+| 🌟 auf dem Weg zum Standard | wie 😎, aber mit offenem Ticket für das, was bis ✅ fehlt |
+| 😎 experimentell | bleibt, aber ohne Garantie: knapper dokumentiert, darf sich in einem MINOR-Release ändern |
+| 🤔 auf Bewährung | experimentell und Streichkandidat: frühestens im Release *nach* dem, das es ankündigt, kann es wegfallen — das Changelog sagt es vorher |
+
+| Funktion | Status |
+|---|---|
+| Personas, Ensembles, Solo-Chat in der Web-UI | ✅ |
+| Wikipedia-Integration (Kiwix) | ✅ |
+| Sicherheitsmechanismen (Guard) | ✅ |
+| Ask-All (Frage an alle) | ✅ |
+| OpenAI-kompatible API (`/v1`), `/health`, `/healthz`, `--doctor` | ✅ |
+| Gesprächs-Ablage (SQLite) | ✅ |
+| Terminal-UI | 😎 — bekommt keine neuen Funktionen mehr |
+| E-Mail-Adapter | 😎 |
+| Anmeldung | 😎 |
+| Nachrichten als Quelle (RSS) | 😎 |
+| Gast-Persona | 😎 |
+| AI-Dialog (Self-Talk) | 😎 |
+| Kontext-Kompression „Karl“ | 😎 |
+| Ask-All-Fazit 🎭 | 🤔 |
+| Verlauf-Karte und Volltextsuche | 🤔 |
+| JSON-Austausch (Download/Upload, `/save`) | 🤔 |
+| Personas als MCP-Werkzeuge | 🤔 |
+| Text-to-Speech (Piper) | 🤔 |
+| Spracheingabe (faster-whisper) | 🤔 |
+
+Was hier nicht steht, gehört zu einem ✅-Eintrag.
+
 ## Mehrere KI-Personas
 
 Das System umfasst vier unterschiedliche KI-Personas mit eigenen Charakteren. Standardmäßig nutzen alle Personas das gleiche zugrundeliegende Sprachmodell (für das Gespräch zu zweit kann eine Persona ein eigenes bekommen, siehe „Solo und Orchester“) und unterscheiden sich durch spezielle System-Prompts, die ihren Sprachstil und Ton festlegen:
@@ -281,7 +317,7 @@ Standardmäßig verlangt die Web-UI **keine Anmeldung** — für den Einzelplatz
 - `local`: Benutzername und Passwort aus `ui.web.auth.users`. Passwörter gehören nicht im Klartext in die Config, sondern als `env:NAME`.
 - `header`: die Identität kommt von einem vorgeschalteten Reverse-Proxy (oauth2-proxy, Authelia, …). Das ist der Weg, um später einen echten Anmeldedienst wie Keycloak davorzusetzen — Gradio selbst kann kein OpenID Connect.
 
-Der Nutzername wird zu jedem Gespräch in der Ablage vermerkt und steht in jeder 👍/👎-Bewertung. Die Anmeldung gilt unabhängig davon, ob ein öffentlicher Share-Link aktiv ist.
+Der Nutzername wird zu jedem Gespräch in der Ablage vermerkt. Die Anmeldung gilt unabhängig davon, ob ein öffentlicher Share-Link aktiv ist.
 
 > **Wichtig:** Die Anmeldung überträgt Passwörter über HTTP im Klartext. Ohne TLS trennt sie Nutzer voneinander, schützt aber nicht gegen jemanden, der den Netzwerkverkehr mitliest. Der `header`-Modus vertraut dem Header bedingungslos und gehört deshalb ausschließlich hinter einen Proxy, der ihn von außen entfernt.
 
@@ -325,7 +361,6 @@ Stabile Nutzung wird durch umfangreiches Logging und automatische Tests unterst�
 
 - **Gespräche vs. Logs:** Die Gespräche selbst liegen **nicht** in `logs/`, sondern in der SQLite-Ablage (siehe „Gespräche wiederfinden"). In `logs/` steht Betriebs-Diagnostik: ein fortlaufendes System-Logfile (Präfix `yulyen_ai_...`) mit internen Abläufen und Debug-Informationen. Der rohe JSONL-Mitschnitt der einzelnen Generierungs*versuche* (Zeitstempel, Modell, Persona, Nachrichten) lässt sich mit `logging.conversation_jsonl: true` dazuschalten — er ist ein Debug-Werkzeug und standardmäßig aus.
 - **Wiki-Proxy Logging:** Der Wikipedia-Proxy-Dienst führt eigene Logdateien über die Artikelanfragen und Ergebnisse. Dadurch lassen sich Wiki-Zugriffe und etwaige Fehler nachvollziehen, getrennt vom Haupt-Chat-Log.
-- **Antwort-Feedback (👍/👎):** In der Web-UI lässt sich jede Antwort bewerten. Jeder Klick schreibt eine Zeile nach `data/feedback_votes.jsonl` — **neben die Ablage, nicht nach `logs/`**: alles in `logs/` darf jederzeit weggeräumt werden, gesammelte Bewertungen sind menschliches Urteil und nicht reproduzierbar. Der Ort folgt dem Verzeichnis von `storage.path`; eine Datei am alten Ort in `logs/` wird beim ersten Zugriff automatisch übernommen. Jede Zeile trägt Zeitstempel, Persona, Modell, Frage, Antwort, Bewertung und einen Verweis auf das gespeicherte Gespräch. Die Datei wächst nur an (eine Umbewertung ergänzt eine Zeile, statt die alte zu ersetzen), sodass sich der Verlauf auswerten lässt. Gedacht als Datenbasis für Qualitätsvergleiche und späteres Finetuning.
 - **Automatisierte Tests:** Eine Sammlung von Pytest-Tests (`tests/` Verzeichnis) prüft zentrale Funktionen des Systems. Beispielsweise wird getestet, ob die Personas korrekt initialisiert werden, ob der Sicherheits-Filter greift und ob wiederholbare Antworten (z. B. gleiche Witze von Doris) konsistent bleiben. Diese Tests helfen, Regressionen zu vermeiden und die Zuverlässigkeit der KI-Orchestrierung sicherzustellen.
 
 ## Sicherheitsmechanismen

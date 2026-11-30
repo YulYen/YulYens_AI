@@ -100,6 +100,59 @@ sie direkt. Ein Übersetzungspaar (`docs/{de,en}/…`) ist dabei **eine**
 Im Zweifel Branch — die Ausnahme ist für den offensichtlichen Fall gedacht,
 nicht für den grenzwertigen.
 
+## Jede Funktion hat einen Status (2026-11-30)
+
+Anlass war die Frage, ob die Codebasis zu groß ist. Die Antwort: der Code nicht
+(rund 15 000 Zeilen, Schichten per import-linter geprüft), aber die Breite —
+jede Funktion zieht Changelog, `Features.md` auf Deutsch und Englisch, eine
+Entwurfsdatei und Regeln hier nach sich, ob sie benutzt wird oder nicht. Seit
+September berührten 84 Commits die Doku und 40 den Code. Statt Plugins (YAGNI,
+siehe Backlog, „Gestrichen") deshalb ein Status pro Funktion, der festlegt, wie
+viel Pflege sie bekommt.
+
+**Der Status steht an genau einer Stelle:** in der Tabelle oben in
+`docs/{de,en}/Features.md`. Dort liest ihn auch der Betreiber. Nicht in
+`CLAUDE.md`, nicht im Modulkopf — eine Kopie davon veraltet still.
+
+| Status | Pflege |
+|---|---|
+| ✅ Standard | volle Doku (eigener Abschnitt in `Features.md`, Entwurfsdatei für Entscheidungen), volle Tests, Bruch nur mit MAJOR |
+| 🌟 auf dem Weg | wie 😎, plus ein Ticket im Backlog, was bis ✅ fehlt |
+| 😎 experimentell | knapper Abschnitt in `Features.md` genügt; Entwurfsdatei nur, wenn eine Entscheidung festzuhalten ist; Changelog nur bei Eintritt, Austritt und Schalteränderung; Änderung oder Wegfall ist MINOR |
+| 🤔 auf Bewährung | wie 😎, plus eine Zeile im Backlog-Abschnitt „Auf Bewährung" mit dem, was die Funktion retten würde, und eine Ankündigung im Changelog (`Deprecated`) |
+| 🗑️ weg | ausbauen mit allem, was nur ihretwegen existiert; Zeile in „Gestrichen" mit dem **letzten Commit, in dem sie noch steht** — der Weg zurück |
+
+**Was nie weniger wird:** Sicherheitstests. Ein experimenteller Kanal, der
+Fremdtext liest oder nach außen sendet (Mail, RSS, MCP), behält seine Guard-,
+Absender- und Eigentümer-Tests — „experimentell" heißt „ohne Garantie auf
+Bestand", nicht „ohne Schutz". Ebenso bleibt `make check` grün und der Kern
+importiert nichts, was oben in der Schichtung liegt.
+
+**Neue Funktionen starten als 😎 mit Default aus**, außer sie gehören erkennbar
+zum Kern. Das ist der eigentliche Gewinn: eine Idee wie das Traum-Log (#48)
+kann gebaut werden, ohne gleich die volle Doku-Pflicht zu tragen. Bestehende
+😎-Funktionen behalten ihren Default — ihn jetzt umzustellen wäre selbst ein
+Bruch.
+
+**Entschieden wird beim Taggen**, also wenn Yul „runder Stand" sagt — derselbe
+Takt wie die Versionsnummer (siehe [versionierung.md](versionierung.md)). Eine
+🤔-Funktion muss mindestens ein Release lang angekündigt gewesen sein; dann
+steigt sie zu 😎 auf, bleibt noch eine Runde, oder geht. Faustregel: ist sie
+in der Zwischenzeit kaputtgegangen und hat es niemand gemerkt, geht sie.
+
+**Bestehende Tests nicht vorsorglich löschen**, nur weil eine Funktion 😎 ist.
+Ein Test kostet erst etwas, wenn sich der Code darunter ändert; dann darf er
+schrumpfen.
+
+### Die Terminal-UI bekommt nichts Neues
+
+Sie ist 😎 und bleibt — als praktischer Beweis, dass Oberfläche und Kern
+getrennt sind: zwei Oberflächen auf derselben Factory. Genau dafür muss sie
+aber nicht alles können. **Neue Funktionen entstehen nur in der Web-UI**; die
+Terminal-UI behält den Gesprächsweg (Persona wählen, chatten, Ask-All) und das,
+was sie heute hat. Ein schlankes Terminal beweist die Trennung besser als eins,
+das jede Web-Funktion nachbaut — und kostet nicht bei jeder Neuerung doppelt.
+
 ## Wo diese Sitzung läuft — und was dort fehlt
 
 Claude läuft mal in einer **Sandbox** (Claude Code im Web), mal auf **Yuls
@@ -145,6 +198,10 @@ Was hier steht, gehört auch in den Abschnitt „Nicht geprüft" der
 PR-Vorlage — dort wird danach gefragt, hier steht, was die Antwort ist.
 
 ## Das Training läuft nicht in diesem Repo (#7)
+
+*Seit 2026-11-30 ruht es ganz:* lehrreich, aber ohne praktischen Nutzen. Die
+Votes, die hier dafür sammelten, sind mit 4.0 gegangen (Backlog, „Gestrichen").
+Die Abhängigkeitsfalle unten bleibt trotzdem stehen.
 
 `transformers` ist im venv dieses Projekts **nicht importierbar**, und das ist
 Absicht, kein Defekt: Gradio 6 verlangt `huggingface_hub>=1.0`, `transformers`

@@ -6,24 +6,16 @@ stabile ID und ändert sich nicht beim Umsortieren. Erledigte Punkte stehen
 im [Archiv](backlog_archiv.md) — seit dem 2026-08-06 eine eigene Datei, weil es
 85 % dieser hier ausmachte. (Letzte Durchsicht: 2026-11-21.)
 
+Messaufgaben (#100, #82, Shieldstral-Spike #76) führt das Lab
+(`YulYen/YulYen_Lab`) im eigenen Backlog; die Trainingsstrecke (#7) ruht seit
+2026-11-30 in `YulYen/YulYens_AI_Training`.
+
 ## Ganz oben — Feinabstimmung auf Gemma 4
 
 | No. | Name | Description | Effort | Benefit | Category |
 | --- | --- | --- | --- | --- | --- |
 | 99 | classic auf gemma4:26b nachstimmen: Witz und Wärme | Offen ist nur noch (a), und zwar als Prompt-Arbeit — (b), (c), (e) und (f) sind erledigt und stehen im Archiv. **Die Temperatur ist nicht der Hebel:** Blindverkostung neu 4, alt 4, gleich 6; POPCORN mit 1,0 verlor 0:3 und steht wieder auf 0,7, LEAH 0,8 gewann knapp 2:1 und bleibt (Details: Bericht „Modellwechsel November 2026“ im Lab, Abschnitt „Feinabstimmung auf Gemma“). Yuls Kommentare als Auftrag: „beide könnten katziger sein“ (POPCORN), „gerne dürften beide mehr Empathie“ (LEAH über vier Züge). **Ansatz:** POPCORNs Bremsen aus der 14B-Zeit lockern („*dezente* Katzen-Anspielung“, „ein- bis zweimal“, „Würze, nicht Hauptgericht“ — Gemma hält sich wörtlich daran), für LEAH einen Satz zum Zuhören statt zum Lösen. Jede Änderung mit Blindverkostung gegen den Stand davor (im Lab); Evals mit festem Judge (Datums-Fix #81: alte Ø-Werte nicht mischen). **Nicht verlieren:** Gemma erfindet seltener Quellen als das 14B und sagt bei der Merz-Frage ehrlich, dass das Datum nicht im Auszug steht (#84, #86). | M | L | Quality |
 | 86 | Abstimmung nachschärfen: PETERs Zahlen, DORIS' Quellen, Wiki-Vertrauen | Aus der zweiten Blindverkostung (#80, 2026-11-08). (a) PETER erfindet weiter Zahlen, sobald er ausholen darf („43 % Marktanteil"), trotz Verbot im Prompt. (b) DORIS nennt weiter Quellen, obwohl ihre Regel es verbietet; vermutlich lädt der Wiki-Begleittext (`wiki_context_guardrail`: „Nennst du eine Quelle, dann schlicht Wikipedia") dazu ein, Satz umformulieren oder streichen. (c) Der Satz „Daten exakt aus dem Auszug übernehmen" lässt PETER einem falschen Auszug blind vertrauen (Merz „seit 8. Dezember 2021", siehe #84); erst #84 lösen, dann prüfen, ob der Satz bleiben soll. Jede Änderung mit Blindverkostung gegen den Stand davor. | S | M | Quality |
-
-## Tier A — Daten fürs Training
-
-Die LoRA-Strecke (#7) lebt in `YulYen/YulYens_AI_Training`, der Vergleich von
-Baseline und Adapter im Lab (`YulYen/YulYen_Lab`) — beide seit 2026-11-26 mit
-eigenem Backlog, ebenso die Messaufgaben #100, #82 und der Shieldstral-Spike
-#76. Hier bleibt, was das Orchester selbst dafür baut: die Votes (#40,
-erledigt) und ihre Ausbaustufe.
-
-| No. | Name | Description | Effort | Benefit | Category |
-| --- | --- | --- | --- | --- | --- |
-| 40b | Blind-Ranking & ELO (Ausbaustufe von #40) | Ask-All mit verdeckten Persona-Namen, Nutzer kürt den Sieger, ELO-Tabelle über die Votes. Baut auf dem JSONL-Log aus #40 auf. Braucht eine likeable Komponente in der Ask-All-Ansicht — die ist heute `gr.Markdown` (kein `.like()`), also entweder `gr.Chatbot` pro Persona oder Vote-Buttons pro Sektion. | M | M | Quality/Data |
 
 ## Tier B — Quick Wins
 
@@ -34,6 +26,7 @@ erledigt) und ihre Ausbaustufe.
 | 68 | Einsteiger-UI: Sonderoptionen hinter „Für Profis" wegklappen | Die Startseite zeigt heute alles gleichrangig nebeneinander: vier Persona-Karten *und* Self-Talk, Gast anlegen, Verlauf, Ask-All als gleich aussehende Karten, darunter JSON-Upload, darunter Briefing/Vorlesen/Nochmal/Herunterladen, dazu Mikro und Quellen-Accordion. Für den Einstieg ist das überladen — wer zum ersten Mal reinschaut, soll eine Persona wählen und tippen, sonst nichts. **Das Muster existiert bereits und ist nur nicht angewendet:** die Modellwahl liegt seit #6 zugeklappt in einem `gr.Accordion` mit `elem_classes="advanced-accordion"` (`ui/webui_layout.py`) — der Umbau ist im Kern, weitere Elemente dort hinein bzw. in ein zweites Accordion zu verschieben. Bewusst noch **nicht entschieden, was genau wohin gehört** (Self-Talk? Gast? JSON-Austausch? Ask-All?) — das ist die eigentliche Arbeit und wird mit Yul ausdiskutiert, bevor gebaut wird. Randbedingungen für den Entwurf: die Verdrahtung ist getestet (`test_web_ui_wiring.py`), Komponenten dürfen also umziehen, aber nicht verschwinden; Sichtbarkeit hängt teils an Config-Flags (`file_exchange`, `ui.ask_all.enabled`, `stt`, `tts`), ein Accordion darf diese Logik nicht doppeln; Labels gehören nach `locales/{de,en}.yaml`, nicht in den Code. Sinnvoll zusammen mit #56 (Zerlegung von `web_ui.py`) zu betrachten, aber unabhängig davon machbar. | S–M | M | UX |
 | 64e | CI: Coverage-Schwelle | Rest aus #64; Teil 2 (Python-Matrix) ist am 2026-08-04 erledigt und steht im Archiv. Offen ist eine **Richtlinienentscheidung**, die niemand nebenbei treffen sollte: eine Coverage-Schwelle (`--cov-fail-under`). Die Zahl ist ein Versprechen für die Zukunft — zu hoch gewählt blockiert sie den nächsten ehrlichen Umbau, zu niedrig ist sie Dekoration wie jetzt. Mein Rat nach der Matrix-Runde: **keine globale Prozentzahl.** Sie ist mit trivialen Tests an anderer Stelle erfüllbar. Die ehrliche Variante wäre `diff-cover` — *die Zeilen, die dieser PR anfasst*, müssen abgedeckt sein; als globale Zahl allenfalls eine Ratsche knapp unter dem gemessenen Stand. | S | S | Quality |
 | 14a | E-Mail-Adapter am echten Server verifizieren | Rest aus #14, offen weil es die Umgebung des Betreibers braucht. (a) **Ordnertrenner**: `processed_mailbox` wird mit geratenem Trenner gebildet (`INBOX/…`), der Server liefert ihn per `LIST` — erfragen statt raten und scharf gegen KAS/Dovecot testen (`INBOX.YulYenProcessed`). **Entschärft durch #14f**: seit „markieren vor dem Senden" plus `\Seen`-Fallback kostet ein falscher Trenner eine Logzeile statt einer Mailflut — die Dringlichkeit ist damit von akut auf ordentlich gesunken. (b) **Dauerbetrieb** über `launch.py` verifizieren (Thread lebt, Reconnect nach IMAP-Timeout, Verhalten bei Ollama-Ausfall). (c) **Postfach-Passwort rotieren** — stand im Chat, ist Betreiber-Aufgabe. | S | M | Integration |
+| 109 | Karl als einzige Kompressions-Strategie | Idee vom 2026-11-30: die Heuristik als *wählbare* Strategie streichen, Karl wird Default — dann ergibt auch die Wartemeldung „… holt sich Kaffee“ Sinn, die heute auch bei der Heuristik in Millisekunden erscheint. **Die Heuristik bleibt als stiller Fallback** (`fallback_strategy`), sonst steht der Chat, wenn Ollama hängt oder die Zusammenfassung scheitert. Vorher im Lab messen, wie lange der Kaffee auf `gemma4:26b` dauert und was die Zusammenfassung verliert. Fällt der Schalter `context_management.strategy` weg, ist das ein Bruch (Karl ist 😎, also MINOR — aber im Changelog). Karl bleibt bis dahin 😎; wird das hier gebaut, steigt er auf. | S | M | Quality |
 
 ## Tier C — Strategische Hebel (größerer Aufwand, hoher Nutzen)
 
@@ -56,10 +49,28 @@ erledigt) und ihre Ausbaustufe.
 | 49b | Fundstellen als Kontext ins Gespräch injizieren | Rest von #49 (die Suche selbst ist seit 2026-09-06 erledigt, siehe Archiv). Ein gefundener Ausschnitt soll sich in den laufenden Prompt legen lassen — „was hat PETER neulich über Kiwix erzählt?". **Der Weg aus dem alten Ticket ist überholt:** dort stand „Muster existiert, `injected_message` benutzen"; seit #75 ist `core.context_channels.inject_context` der einzige Weg, und `tests/test_context_channels.py` fängt direkte Aufrufe per AST. **Die eigentliche Frage ist aber, ob es überhaupt ein Kontext-Kanal ist:** in der Ablage stehen nur eigene Nutzerturns und eigene Modellausgabe (injizierter System-Kontext bleibt draußen, #59), also dieselbe Einordnung wie bei Karl und beim Ask-All-Fazit (#27) — kein Fremdtext. Wer es baut, entscheidet das zuerst und schreibt die Begründung dazu; danach ist es wenig Code. Dazu eine UX-Frage, die niemand nebenbei beantworten sollte: wie viel Fundstelle geht in den Prompt, und sieht der Nutzer, was dort gelandet ist (Quellen-Karte wie bei #32)? | S–M | M | Cool feature |
 | 48 | Traum-Log (Wildcard) | Verspielt und witzig — passt zum Charakter des Projekts und bleibt deshalb drin, aber **auf der Ablage statt auf den Logs**. Die alte Fassung stand auf `logs/conversation_*.json`; die sind seit #59 ein opt-in Debug-Artefakt (Default aus), auf einer Default-Installation hätte es also nichts zu träumen gegeben. Quelle ist jetzt `data/conversations.sqlite3` (#54): beim ersten Start des Tages prüfen, ob es Gespräche von gestern gibt → ein Karl-artiger Lauf (`core/context_summarizer.py`) mit surrealem Prompt erzeugt den „Traum", die WebUI zeigt ihn beim Start als „💭 LEAH hat geträumt: …". **Opt-in über einen eigenen Schalter** (`dreams.enabled`, Default aus) — er kostet einen LLM-Lauf und ist Zierde, kein Dienst; nutzersichtbar, also mit CHANGELOG-Zeile und Modell-Eintrag in `config/schema.py`. Drei Dinge folgen aus dem Rest des Projekts: der Lauf gehört in den **Hintergrund**, nie in den Pfad der ersten Frage (Lektion aus #51/#73); **ohne Anmeldung gibt es keine Ablage** (#72), also auch keinen Traum — das ist kein Fehler, sondern dieselbe Regel; und geträumt wird nur über die **eigenen** Gespräche des angemeldeten Nutzers (`user` setzen wie in #25). Synergie mit #24: Persona-Erlebnisse als Traumstoff. | S | S | Cool feature |
 
+## Auf Bewährung (🤔)
+
+Funktionen mit Status 🤔 (Tabelle oben in `docs/de/Features.md`), angekündigt
+mit 4.0. Entschieden wird beim ersten Tag nach 4.0: aufsteigen zu 😎, noch
+eine Runde, oder raus (Regeln: `docs/entwurf/arbeitsweise.md`, „Jede Funktion
+hat einen Status").
+
+| No. | Funktion | Was sie retten würde |
+| --- | --- | --- |
+| 108a | Ask-All-Fazit 🎭 | Das Häkchen wird benutzt, und das Fazit sagt mehr als die vier Antworten nebeneinander. |
+| 108b | Verlauf-Karte und Volltextsuche | Die Anmeldung kommt in Gebrauch (ohne sie ist die Karte unsichtbar, #72) — oder das Gedächtnis (#24) braucht die Suche. Die **Ablage darunter** ist ✅ und steht nicht zur Wahl: Mail, `/v1` und MCP schreiben hinein, #24 und #48 bauen darauf. |
+| 108c | JSON-Austausch (Download/Upload, `/save`) | Ein Gespräch, das jemand wirklich behalten wollte. Ohne Anmeldung ist er der einzige Weg, ein Web-Gespräch zu sichern, und der einzige für Ask-All und Self-Talk. |
+| 108d | Personas als MCP-Werkzeuge | Ein Aufruf aus einem MCP-Client heraus, der etwas brachte. Klein (210 Zeilen), aber ein dritter Weg nach außen und eine eigene Abhängigkeit (`mcp`). |
+| 108e | Text-to-Speech (Piper) | Wird benutzt. Sonst raus, mit Commit-Verweis zum Zurückholen, wenn die Technik besser oder der Bedarf größer wird. |
+| 108f | Spracheingabe (faster-whisper) | Wie 108e. Kostet schon heute Pflege ohne Nutzung (PyAV-19-Pin, CUDA-Fallback). |
+
 ## Gestrichen
 
 | No. | Name | Grund |
 | --- | --- | --- |
+| 40 / 65 | Feedback-Daumen ausgebaut (2026-11-30, 4.0) | Die 👍/👎 sammelten Trainingsdaten für #7; das Training ruht, praktischen Nutzen hatten die Votes nie. Ausgebaut mit allem, was nur ihretwegen existierte (`ui/feedback.py`, `.like()`-Bindung, `find_question_for_row`). **Letzter Stand mit Votes: `41fb5ce`** — wer sie zurückholt, fängt dort an und liest vorher den alten Abschnitt zur Zählregel in `docs/entwurf/ablage-und-anmeldung.md` (#87). |
+| 40b | Blind-Ranking & ELO | Ausbaustufe der Votes (Ask-All mit verdeckten Namen, ELO-Tabelle). Fällt mit ihnen; die Blindverkostung als Messung macht das Lab. |
 | 16 | Sandbox/PDF functions | Stand seit jeher als ein Satz da („eigene Dokumente als Kontext-Quelle"), L-Aufwand, 0 % umgesetzt — und der brauchbare Kern ist inzwischen anderswo aufgehoben: eigene Dokumente als Quelle ist #31 (Wiki 2.0, mehrere ZIMs plus Kiwix-Volltextsuche), Erinnern an Inhalte ist #24. Der Aufwand war außerdem zu niedrig geschätzt: eine Dokumentenquelle wäre ein **dritter Kontext-Kanal** und damit erst nach #75 (Register + Guard-Filter pro Kanal) sicher zu bauen — ohne das eine Injection-Lücke mit System-Autorität. (#75 ist seit dem 2026-08-16 erledigt, diese Vorbedingung steht also nicht mehr im Weg.) Wiederbeleben, falls jemand konkret PDFs braucht; dann als Scheibe von #31, nicht als eigenes Ticket. |
 | 11 | Easter egg logic | Reine Spielerei (Keyword → Extra-Tagline), 0 % umgesetzt, M-Aufwand für minimalen Nutzen — schlechtester Aufwand/Nutzen im Backlog. Bei Bedarf später als triviales Add-on. |
 | — | Auto-Routing (Frage → passende Persona) | Die 4 Personas unterscheiden sich in Stil, nicht Kompetenz — der Router beantwortet „welchen Ton willst du?", das weiß der Nutzer selbst besser; kostet einen LLM-Lauf Latenz pro Frage. Wiederbeleben, falls je ein Kompetenz-Ensemble (Arzt/Anwalt/Techniker) entsteht. |

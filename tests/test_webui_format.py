@@ -13,7 +13,6 @@ from yulyen_ai.storage import ConversationRef
 from yulyen_ai.ui.webui_format import (
     context_bar,
     conversation_markdown,
-    find_question_for_row,
     format_ask_all_results,
     format_status_line,
     format_wiki_sources,
@@ -223,7 +222,7 @@ def test_conversation_markdown_carries_persona_date_and_both_roles():
     assert "Frage?" in text and "Antwort." in text
 
 
-# ---- Ask-All und Feedback ----------------------------------------------------
+# ---- Ask-All ----------------------------------------------------
 
 
 def test_format_ask_all_results_makes_one_section_per_persona():
@@ -231,31 +230,6 @@ def test_format_ask_all_results_makes_one_section_per_persona():
 
     assert "### LEAH" in markdown and "### DORIS" in markdown
     assert markdown.count("---") == 1
-
-
-def test_find_question_walks_back_to_the_nearest_user_row():
-    history = [
-        {"role": "user", "content": "Frage?"},
-        {"role": "assistant", "content": "🕵️ Hinweis"},
-        {"role": "assistant", "content": "Antwort"},
-    ]
-
-    assert find_question_for_row(history, 2) == "Frage?"
-
-
-def test_find_question_walks_back_over_an_answer_row():
-    """Ein geladenes Gespraech steht als Folge einzelner Nachrichten da."""
-    history = [
-        {"role": "user", "content": "Frage?"},
-        {"role": "assistant", "content": "Antwort"},
-    ]
-    assert find_question_for_row(history, 1) == "Frage?"
-
-
-def test_find_question_returns_empty_on_garbage():
-    assert find_question_for_row([], 0) == ""
-    assert find_question_for_row(None, 3) == ""
-    assert find_question_for_row([{"role": "assistant", "content": "nur Bot"}], 5) == ""
 
 
 def test_status_line_ignores_a_streamer_without_real_stats():
@@ -276,8 +250,8 @@ def test_bubble_text_reads_the_shape_gradio_sends_back():
 
     Gradio 6 reicht eine Anzeige-Zeile aufbereitet zurueck: `content` ist dort
     eine **Liste von Teilen**, keine Zeichenkette. Mit `str()` daraus wurde
-    `"[{'text': …}]"` — und der Vote-Abgleich (#65) fand den Text nie im
-    LLM-Verlauf wieder. Jede Bewertung fiel lautlos unter den Tisch.
+    `"[{'text': …}]"` — und der Abgleich mit dem LLM-Verlauf fand den Text
+    nie wieder (#65).
     """
     from yulyen_ai.ui.webui_format import bubble_text
 
@@ -308,12 +282,3 @@ def test_bubble_text_survives_junk_instead_of_guessing():
     assert bubble_text({"role": "assistant", "content": []}) == ""
     # Teile ohne Text (z. B. ein Bild) tragen nichts zum Wortlaut bei.
     assert bubble_text({"content": [{"type": "image", "path": "/x.png"}]}) == ""
-
-
-def test_find_question_reads_the_frontend_shape_too():
-    """Sonst stuende in der Vote-Zeile eine Frage wie `[{'text': …}]`."""
-    history = [
-        {"role": "user", "content": [{"type": "text", "text": "Frage?"}]},
-        {"role": "assistant", "content": [{"type": "text", "text": "Antwort"}]},
-    ]
-    assert find_question_for_row(history, 1) == "Frage?"

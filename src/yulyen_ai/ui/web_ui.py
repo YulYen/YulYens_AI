@@ -24,7 +24,6 @@ from yulyen_ai.stt.whisper_stt import transcribe_wav
 from yulyen_ai.ui.continuation import GUEST_APP as _GUEST_APP
 from yulyen_ai.ui.continuation import continuable_persona
 from yulyen_ai.ui.conversation_io_terminal import load_conversation
-from yulyen_ai.ui.feedback import DEFAULT_VOTES_DIR, FeedbackLog
 from yulyen_ai.ui.history_access import ConversationHistory
 from yulyen_ai.ui.self_talk import SelfTalkRunner
 from yulyen_ai.ui.session import SessionContext
@@ -56,10 +55,6 @@ if TYPE_CHECKING:
 # Anzeige-Nachricht im `messages`-Format (#61a) — siehe webui_format.
 ChatPair = ChatMessage
 Message = dict[str, str]
-
-# Feedback votes (#40) are appended from Gradio event handlers that may run
-# concurrently for multiple browser sessions sharing one WebUI instance.
-_feedback_log_lock = threading.Lock()
 
 # GUEST_APP und die Fortsetzbarkeits-Regel liegen in ui/continuation.py, weil
 # sie das Terminal genauso braucht (es liest dieselben JSON-Dateien). Hier nur
@@ -182,8 +177,6 @@ class WebUI:
         self.stt_cfg = getattr(config, "stt", {}) or {}
         self.rss_cfg = getattr(config, "rss", {}) or {}
         self.tts_cfg = getattr(config, "tts", {}) or {}
-        # Lazily resolved on first vote; tests may pre-set an explicit path.
-        self.feedback_log_path: str | None = None
         # Die streamenden Antwortwege (#56). Sie halten keinen Sitzungszustand —
         # der reist im SessionContext —, deshalb genügt ein Exemplar. Die
         # RSS-Schalter leitet der Controller aus dem Cache ab, statt sie hier
@@ -1144,77 +1137,6 @@ class WebUI:
         success = self._t("web_save_status_ready")
         return gr.update(value=file_path, visible=True), gr.update(
             value=success, visible=True
-        )
-
-    @property
-    def _feedback(self) -> FeedbackLog:
-        """Die Vote-Aufzeichnung (#40/#65), herausgelöst nach `ui/feedback.py`.
-
-        Lazy, weil `feedback_log_path` von Tests nach dem Bau gesetzt wird.
-        """
-        recorder = FeedbackLog(
-            self.feedback_log_path,
-            data_dir=self._votes_dir(),
-            store_loader=self._store_text,
-            fallback_user=self._fallback_user,
-        )
-        self.feedback_log_path = recorder.path
-        return recorder
-
-    def _votes_dir(self) -> str:
-        """Das Verzeichnis der Ablage — dort liegen auch die Votes.
-
-        Abgeleitet statt fest verdrahtet: die Vote-Zeilen verweisen über
-        `conversation_id` auf genau diese Datenbank, also folgen sie ihr, wenn
-        jemand `storage.path` verlegt. Ein zweiter Schalter für dasselbe wären
-        zwei Quellen für eine Wahrheit — derselbe Fehler wie
-        `KNOWN_TOP_LEVEL_KEYS` neben den pydantic-Modellen (#66).
-        """
-        store_cfg = getattr(self.cfg, "storage", None)
-        path = store_cfg.get("path") if isinstance(store_cfg, dict) else None
-        directory = os.path.dirname(str(path or "")) if path else ""
-        return directory or DEFAULT_VOTES_DIR
-
-    def _store_text(self, conversation_id: str, index: int) -> str | None:
-        """Den aufgezeichneten Wortlaut holen — best effort (#65).
-
-        Die Ablage ist die Fassung, gegen die später jemand joint; sie hat
-        deshalb das letzte Wort über den Text. Ohne Anmeldung gibt es sie gar
-        nicht (`NullStore`, #72), also darf das hier still fehlschlagen.
-        """
-        store = getattr(self.factory, "get_store", None)
-        if store is None:
-            return None
-        loaded = store().load(conversation_id)
-        if not loaded:
-            return None
-        _ref, messages = loaded
-        return str(messages[index].get("content") or "")
-
-    def _on_chat_like(
-        self,
-        session: SessionContext,
-        chat_history: list[ChatMessage] | None,
-        meta: dict | None,
-        llm_history: list[Message] | None,
-        conversation_id: str | None,
-        evt: gr.LikeData,
-    ) -> None:
-        """Naht zwischen Gradios Event und der Aufzeichnung.
-
-        Hier wird nur ausgepackt: `evt.index` ist seit #61a ein flacher Index,
-        `evt.liked` das Daumenzeichen. Alles Weitere entscheidet `FeedbackLog`
-        — dort steht es prüfbar ohne Oberfläche.
-        """
-        self._feedback.record(
-            row=getattr(evt, "index", None),
-            liked=bool(getattr(evt, "liked", False)),
-            value=getattr(evt, "value", ""),
-            chat_history=chat_history,
-            llm_history=llm_history,
-            meta=meta,
-            conversation_id=conversation_id,
-            persona=session.bot or "",
         )
 
     def _start_server(self, demo: gr.Blocks) -> None:

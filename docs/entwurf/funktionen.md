@@ -6,7 +6,7 @@ Solo und Orchester (#85), die RSS-Entscheidungen (#73), das Ask-All-Fazit (#27),
 
 Was die Modi tun, beschreibt `docs/de/Features.md`; das *Warum* je Modus steht
 im Kopf des Moduls, das ihn baut (`core/orchestrator.py`, `rss/feeds.py`,
-`ui/feedback.py`, `ui/webui_chat.py`, `ui/continuation.py`, `wiki/lookup.py`).
+`ui/webui_chat.py`, `ui/continuation.py`, `wiki/lookup.py`).
 Hier stehen nur die Entscheidungen, die mehrere Module zugleich betreffen.
 
 ### Solo und Orchester: wer welches Modell bekommt (#85)
