@@ -12,7 +12,6 @@ The project supports:
 - **Ask-All broadcast**: one question to all personas, replies streamed live and in parallel
 - **AI dialog (self-talk)** between two personas (terminal + web)
 - **Text-to-speech (TTS)** with Piper: automatic WAV generation in the terminal, a "Read aloud" button in the web UI
-- **Speech input (STT)** in the web UI: a microphone next to the input field (opt-in via faster-whisper)
 - **API (FastAPI)** for integration into external applications (incl. `/healthz` deep check and OpenAI-compatible `/v1` endpoints)
 - **Email adapter** (opt-in): personas answer mails via IMAP/SMTP
 - **Wikipedia integration** (online or offline via Kiwix proxy)
@@ -298,7 +297,6 @@ versions is in [`CHANGELOG.md`](../../CHANGELOG.md).
   - Optional: a public Gradio share link via `ui.web.share: true`. The old `ui.web.share_auth` is gone since 4.0 — if it is still in your config, the start stops and points you to `ui.web.auth`
   - Pick a persona and start chatting
   - Pro option: the collapsed "Advanced" section at the bottom of the start screen lets you switch the model for the current session (choices = installed Ollama models). It also wins over an ensemble's `default_model:`. Session-only — after a restart, the ensemble's model or `core.model_name` applies again
-  - Voice input (opt-in): after `pip install faster-whisper "av<19"`, a microphone appears next to the input field in the persona chat. Record → stop → the transcript is appended to the input field and can be edited before sending. The first recording loads the Whisper model (including a one-time download), so it takes a moment. Details and model choice: [src/yulyen_ai/stt/ReadMe.md](../../src/yulyen_ai/stt/ReadMe.md)
   - News (RSS): with `rss.enabled: true` the application fetches the configured feeds **in the background** (at start-up and then every `rss.refresh_minutes`) and keeps the latest items in memory. Ask something like “What's new?” or “What does the Tagesschau say?” and the persona adds the matching items as context by itself — with dates and the age of the cache. A chat **never** waits for the network: whatever has not been fetched is simply missing. The “Briefing 📰” button uses the same cache and can be hidden with `rss.show_button: false` without disabling the source. To switch everything off: `rss.enabled: false`
   - Read aloud (TTS): the "Read aloud 🔊" button in the persona chat plays the latest reply with the persona's Piper voice in the browser (in the browser rather than through a system player). Only appears when `pip install piper-tts` is done and voices exist in the `voices/` folder; disable via `tts.features.web_read_aloud: false`. Setup: [src/yulyen_ai/tts/ReadMe.md](../../src/yulyen_ai/tts/ReadMe.md)
 

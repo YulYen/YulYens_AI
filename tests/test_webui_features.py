@@ -1,9 +1,9 @@
 """Welche optionalen Funktionen die WebUI anbietet — und warum nicht (#56).
 
-Der Punkt dieses Moduls ist nicht, dass sechs Bools jetzt woanders stehen,
-sondern dass drei von ihnen **zweistufig** sind: die Config will es, und
-zusätzlich muss etwas da sein. Für genau diese drei gehört „eingeschaltet, aber
-nicht verfügbar" gesagt — sonst sucht jemand ein Mikrofon, das nie erscheinen
+Der Punkt dieses Moduls ist nicht, dass die Bools jetzt woanders stehen,
+sondern dass einige von ihnen **zweistufig** sind: die Config will es, und
+zusätzlich muss etwas da sein. Für genau diese gehört „eingeschaltet, aber
+nicht verfügbar" gesagt — sonst sucht jemand einen Button, der nie erscheinen
 kann.
 """
 
@@ -17,7 +17,7 @@ from yulyen_ai.ui.webui_features import WebFeatures
 
 
 def _cfg(**sections):
-    base = {"ui": {}, "storage": {}, "stt": {}, "tts": {}}
+    base = {"ui": {}, "storage": {}, "tts": {}}
     base.update(sections)
     return SimpleNamespace(**base)
 
@@ -27,35 +27,20 @@ class _Store:
         self.records = records
 
 
-def _detect(cfg, *, records=True, stt=False, piper=False) -> WebFeatures:
-    with (
-        patch("yulyen_ai.ui.webui_features.is_stt_available", return_value=stt),
-        patch("yulyen_ai.ui.webui_features.module_available", return_value=piper),
-    ):
+def _detect(cfg, *, records=True, piper=False) -> WebFeatures:
+    with patch("yulyen_ai.ui.webui_features.module_available", return_value=piper):
         return WebFeatures.detect(cfg, _Store(records))
 
 
 # ---- Die zweite Stufe --------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "section,cfg_kwargs,attribute",
-    [
-        ("stt", {"stt": {"enabled": True}}, "stt"),
-        (
-            "tts",
-            {"tts": {"enabled": True, "features": {"web_read_aloud": True}}},
-            "tts_read_aloud",
-        ),
-    ],
-)
-def test_a_feature_the_config_wants_stays_off_without_its_package(
-    section, cfg_kwargs, attribute
-):
+def test_a_feature_the_config_wants_stays_off_without_its_package():
     """Die Config allein genügt nicht — das Paket muss installiert sein."""
-    features = _detect(_cfg(**cfg_kwargs), stt=False, piper=False)
+    cfg = _cfg(tts={"enabled": True, "features": {"web_read_aloud": True}})
 
-    assert getattr(features, attribute) is False
+    assert _detect(cfg, piper=False).tts_read_aloud is False
+    assert _detect(cfg, piper=True).tts_read_aloud is True
 
 
 def test_the_history_card_follows_the_store_not_the_config():
@@ -74,23 +59,21 @@ def test_the_history_card_follows_the_store_not_the_config():
 
 
 def test_wanting_something_unavailable_is_worth_a_word():
-    """Alle drei zweistufigen Fälle melden sich — auch der Verlauf.
+    """Alle zweistufigen Fälle melden sich — auch der Verlauf.
 
     Für den Verlauf gab es vorher **keine** Meldung: die Karte verschwand
-    einfach. Dass alle drei jetzt dieselbe Form haben, ist der eigentliche
-    Gewinn — eine siebte Funktion erbt sie, statt sie neu zu erfinden.
+    einfach. Dass alle jetzt dieselbe Form haben, ist der eigentliche Gewinn —
+    eine neue Funktion erbt sie, statt sie neu zu erfinden.
     """
     cfg = _cfg(
         storage={"enabled": True},
-        stt={"enabled": True},
         tts={"enabled": True, "features": {"web_read_aloud": True}},
     )
-    features = _detect(cfg, records=False, stt=False, piper=False)
+    features = _detect(cfg, records=False, piper=False)
 
-    notes = features._notes(stt=True, tts=True, history=True)
+    notes = features._notes(tts=True, history=True)
 
-    assert len(notes) == 3, notes
-    assert any("faster-whisper" in note for note in notes)
+    assert len(notes) == 2, notes
     assert any("piper" in note for note in notes)
     assert any("Verlauf-Karte" in note for note in notes)
 
@@ -99,7 +82,7 @@ def test_a_feature_nobody_asked_for_stays_quiet():
     """Die Gegenprobe: eine Meldung, die immer kommt, liest bald niemand mehr."""
     features = _detect(_cfg(), records=False)
 
-    assert features._notes(stt=False, tts=False, history=False) == []
+    assert features._notes(tts=False, history=False) == []
 
 
 # ---- Der Grund für `frozen` --------------------------------------------------
@@ -115,4 +98,4 @@ def test_the_answers_do_not_change_while_the_app_runs():
     features = _detect(_cfg())
 
     with pytest.raises(Exception):
-        features.stt = True  # type: ignore[misc]
+        features.tts_read_aloud = True  # type: ignore[misc]

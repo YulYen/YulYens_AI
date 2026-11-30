@@ -9,7 +9,6 @@ Das Projekt unterstützt:
 - **Ask-All/Broadcast**: eine Frage an alle Personas, Antworten live und parallel gestreamt
 - **AI-Dialog (Self-Talk)** zwischen zwei Personas (Terminal + Web)
 - **Text-to-Speech (TTS)** mit Piper: automatische WAV-Erstellung im Terminal, „Vorlesen"-Knopf in der Web-UI
-- **Spracheingabe (STT)** in der Web-UI: Mikrofon neben dem Eingabefeld (opt-in via faster-whisper)
 - **API (FastAPI)** zur Integration in externe Anwendungen (inkl. `/healthz`-Deep-Check und OpenAI-kompatiblen `/v1`-Endpunkten)
 - **E-Mail-Adapter** (opt-in): Personas beantworten Mails per IMAP/SMTP
 - **Wikipedia-Integration** (online oder offline via Kiwix-Proxy)
@@ -308,7 +307,6 @@ Mitgeprüft wird auch die `config.yaml` selbst: unbekannte Schlüssel werden auf
   - Optional: öffentlicher Gradio-Share-Link per `ui.web.share: true`. Das alte `ui.web.share_auth` gibt es seit 4.0 nicht mehr — steht es noch in der Config, bricht der Start mit einem Hinweis auf `ui.web.auth` ab
   - Persona auswählen und loschatten
   - Profi-Option: Im zugeklappten „Erweitert"-Bereich unten am Startbildschirm lässt sich das Modell für die laufende Sitzung wechseln (Liste = installierte Ollama-Modelle). Schlägt auch ein `default_model:` des Ensembles. Gilt nur bis zum Neustart, danach greift wieder das Modell des Ensembles bzw. `core.model_name`
-  - Spracheingabe (opt-in): Nach `pip install faster-whisper "av<19"` erscheint im Persona-Chat ein Mikrofon neben dem Eingabefeld. Aufnehmen → stoppen → das Transkript wird ans Eingabefeld angehängt und kann vor dem Senden editiert werden. Die erste Aufnahme lädt das Whisper-Modell (einmalig inkl. Download) und dauert daher etwas. Details und Modellwahl: [src/yulyen_ai/stt/ReadMe.md](../../src/yulyen_ai/stt/ReadMe.md)
   - Nachrichten (RSS): Ist `rss.enabled: true` gesetzt, holt die Anwendung die konfigurierten Feeds **im Hintergrund** (beim Start und dann alle `rss.refresh_minutes`) und hält die neuesten Meldungen im Speicher. Fragt man dann etwas wie „Was gibt's Neues?" oder „Was sagt die Tagesschau?", legt die Persona die passenden Meldungen von selbst als Kontext dazu — mit Datum und dem Stand des Zwischenspeichers. Ein Chat wartet dabei **nie** auf das Netz: was noch nicht geholt ist, fehlt eben. Der Button „Briefing 📰" nutzt denselben Zwischenspeicher und lässt sich mit `rss.show_button: false` ausblenden, ohne die Quelle abzuschalten. Alles zusammen abschalten: `rss.enabled: false`
   - Vorlesen (TTS): Der Button „Vorlesen 🔊" im Persona-Chat spielt die letzte Antwort mit der Piper-Stimme der Persona im Browser ab (im Browser statt über einen System-Player). Erscheint nur, wenn `pip install piper-tts` erfolgt ist und Stimmen im `voices/`-Ordner liegen; abschalten per `tts.features.web_read_aloud: false`. Setup: [src/yulyen_ai/tts/ReadMe.md](../../src/yulyen_ai/tts/ReadMe.md)
 

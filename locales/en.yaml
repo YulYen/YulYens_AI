@@ -63,8 +63,6 @@ web_solo_hint: "A one-on-one chat — pick a persona. If it has its own model, i
 web_solo_model_label: "own model:"
 web_orchestra_title: "🎼 Orchestra"
 web_orchestra_hint: "All personas together — in the orchestra everyone plays on {model_name}, including those with their own model."
-web_mic_label: "Voice input (microphone)"
-stt_error: "Voice input failed: {reason}"
 web_read_aloud_button: "Read aloud 🔊"
 tts_error: "Read aloud failed: {reason}"
 tts_no_reply: "No reply to read aloud yet."

@@ -93,14 +93,6 @@ tts:
       LEAH: "de_DE-kerstin-low"
       PETER: "de_DE-thorsten-high"
 
-# --- Speech-to-Text settings (faster-whisper, optional: pip install faster-whisper) -----------------------------
-stt:
-  enabled: true            # Mikro in der Web-UI erscheint nur, wenn zusätzlich faster-whisper installiert ist
-  model: "small"           # tiny | base | small | medium | large-v3
-  device: "auto"           # auto | cpu | cuda — auto weicht auf die CPU aus, wenn die CUDA-Bibliotheken fehlen
-  compute_type: "auto"     # auto | int8 | float16 …
-  language: "de"           # null = Auto-Erkennung
-
 # --- RSS/News als Kontextquelle (#73) -------------------------------------
 # Ein Schalter fuer alles: Hintergrund-Cache, automatische Injektion und den
 # Briefing-Knopf.

@@ -194,6 +194,9 @@ einzeln erklären wollen. Die Ursache ist die Version, in beiden Fassungen: übe
 den PATH (unten) oder über die Abhängigkeiten (hier).
 
 #### Opt-in-Pakete haben keinen Pin — und kein Gate, das sie prüft (2026-11-27)
+
+*Seit 4.0 (2026-11-30) ist die Spracheingabe gestrichen; der Abschnitt bleibt,
+weil dieselbe Lage für `piper-tts` und `mcp` gilt.*
 `piper-tts` und `faster-whisper` stehen in keiner `requirements*.txt`; CI und
 Sandbox haben sie nicht, die Tests fälschen sie. Eine Unverträglichkeit *unter*
 ihnen fällt deshalb nur auf einem Rechner auf, auf dem sie installiert sind. So

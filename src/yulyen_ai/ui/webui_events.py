@@ -65,7 +65,6 @@ def bind_events(
     load_status = components["load_status"]
     model_dropdown = components["model_dropdown"]
     model_status = components["model_status"]
-    mic_audio = components["mic_audio"]
     briefing_btn = components["briefing_btn"]
     read_aloud_btn = components["read_aloud_btn"]
     tts_audio = components["tts_audio"]
@@ -123,15 +122,6 @@ def bind_events(
         inputs=[session_state, model_dropdown, components["conversation_state"]],
         outputs=[model_status, components["orchestra_md"]],
         queue=False,
-    )
-
-    # queue=True: die Whisper-Transkription dauert Sekunden (erste
-    # Aufnahme lädt zusätzlich das Modell).
-    mic_audio.stop_recording(
-        fn=ui._on_mic_recorded,
-        inputs=[mic_audio, input_box],
-        outputs=[input_box, mic_audio],
-        queue=True,
     )
 
     # Stream-Steuerung (#35): die Button-Updates reisen in denselben Yields

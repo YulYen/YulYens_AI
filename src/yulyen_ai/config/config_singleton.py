@@ -29,14 +29,13 @@ class Config:
     # _load_config). Ohne diese Deklarationen sieht ein Typprüfer sie nicht —
     # sie sind reine Annotationen, zur Laufzeit entsteht hier nichts (#52).
     # Fehlt eine Sektion in der YAML, existiert das Attribut nicht; Aufrufer
-    # nutzen dafür wie bisher `getattr(cfg, "stt", {})`.
+    # nutzen dafür wie bisher `getattr(cfg, "tts", {})`.
     api: dict[str, Any]
     context_management: dict[str, Any]
     core: dict[str, Any]
     email_adapter: dict[str, Any]
     logging: dict[str, Any]
     security: dict[str, Any]
-    stt: dict[str, Any]
     tts: dict[str, Any]
     ui: dict[str, Any]
     wiki: dict[str, Any]

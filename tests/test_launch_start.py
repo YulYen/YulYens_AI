@@ -26,7 +26,7 @@ def _start(tmp_path, auth: dict) -> subprocess.CompletedProcess:
     cfg = yaml.safe_load((REPO_ROOT / "config.yaml").read_text(encoding="utf-8"))
     cfg["core"].update(backend="dummy", warm_up=False)
     cfg["wiki"]["mode"] = False
-    for section in ("rss", "api", "tts", "stt"):
+    for section in ("rss", "api", "tts"):
         cfg[section]["enabled"] = False
     cfg["logging"]["dir"] = str(tmp_path / "logs")
     cfg["storage"]["path"] = str(tmp_path / "conversations.sqlite3")

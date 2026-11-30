@@ -20,7 +20,6 @@ from yulyen_ai.config.personas import _load_system_prompts, get_all_persona_name
 from yulyen_ai.core.context_injection import conversation_only
 from yulyen_ai.core.system_checks import fetch_model_names
 from yulyen_ai.rss.feeds import _rss_cache_of
-from yulyen_ai.stt.whisper_stt import transcribe_wav
 from yulyen_ai.ui.continuation import GUEST_APP as _GUEST_APP
 from yulyen_ai.ui.continuation import continuable_persona
 from yulyen_ai.ui.conversation_io_terminal import load_conversation
@@ -174,7 +173,6 @@ class WebUI:
             )
         )
         self.self_talk_prompt_placeholder = ""
-        self.stt_cfg = getattr(config, "stt", {}) or {}
         self.rss_cfg = getattr(config, "rss", {}) or {}
         self.tts_cfg = getattr(config, "tts", {}) or {}
         # Die streamenden Antwortwege (#56). Sie halten keinen Sitzungszustand —
@@ -374,7 +372,6 @@ class WebUI:
                 placeholder=self.self_talk_prompt_placeholder,
             ),
             "self_talk_start_btn": gr.update(visible=False, interactive=True),
-            "mic_audio": gr.update(value=None, visible=False),
             "briefing_btn": gr.update(visible=False),
             "read_aloud_btn": gr.update(visible=False),
             "tts_audio": gr.update(value=None, visible=False),
@@ -453,7 +450,6 @@ class WebUI:
                 interactive=True,
                 placeholder=self.ask_all_placeholder,
             ),
-            mic_audio=gr.update(value=None, visible=self.features.stt),
             # Regenerate ist ab Start sichtbar, aber erst nach einer Antwort
             # sinnvoll; ein Klick davor bringt nur einen Hinweis-Toast. Stop
             # erscheint ausschließlich während eines laufenden Streams.
@@ -560,22 +556,6 @@ class WebUI:
             ),
             gr.update(value=self._orchestra_markdown()),
         )
-
-    def _on_mic_recorded(self, audio_path: str | None, current_text: str | None):
-        """Transkribiert die Aufnahme und hängt den Text ans Eingabefeld an."""
-        if not audio_path:
-            # feuert z. B. auch beim Leeren der Komponente
-            return gr.update(), gr.update()
-        try:
-            transcript = transcribe_wav(audio_path, stt_cfg=self.stt_cfg)
-        except Exception as exc:
-            logging.warning("STT: Transkription fehlgeschlagen: %s", exc)
-            gr.Warning(self._t("stt_error", reason=str(exc)))
-            return gr.update(), gr.update(value=None)
-        if not transcript:
-            return gr.update(), gr.update(value=None)
-        combined = f"{current_text or ''} {transcript}".strip()
-        return gr.update(value=combined), gr.update(value=None)
 
     def _on_read_aloud(
         self, session: SessionContext, history_state: list[Message] | None
@@ -1216,7 +1196,6 @@ class WebUI:
         model_dropdown_label = ui.get("web_model_dropdown_label", "Modell")
         model_hint = ui.get("web_model_hint", "")
         model_choices = self._available_models(default_model)
-        mic_label = ui.get("web_mic_label", "Spracheingabe (Mikrofon)")
         briefing_label = ui.get("web_briefing_button", "Briefing 📰")
         read_aloud_label = ui.get("web_read_aloud_button", "Vorlesen 🔊")
         stop_label = ui.get("web_stop_button", "Stop ⏹")
@@ -1288,7 +1267,6 @@ class WebUI:
             model_hint=model_hint,
             model_choices=model_choices,
             model_value=default_model,
-            mic_label=mic_label,
             briefing_label=briefing_label,
             read_aloud_label=read_aloud_label,
             stop_label=stop_label,

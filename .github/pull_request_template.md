@@ -32,7 +32,7 @@ gezeigt.
 <!--
 Der wichtigste Abschnitt, und der einzige, der ohne Vorlage regelmäßig fehlt.
 
-Diese Umgebung kann manches nicht: Ollama, Piper, faster-whisper, Kiwix/ZIM,
+Diese Umgebung kann manches nicht: Ollama, Piper, Kiwix/ZIM,
 Windows, echte Mailserver. Was davon berührt ist und ungeprüft blieb, gehört
 hierher — vor den Merge, nicht danach.
 

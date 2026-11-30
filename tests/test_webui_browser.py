@@ -119,7 +119,6 @@ def _running_app(workdir, **storage_overrides):
     # erzeugte Datei überhaupt ausliefert (unter Gradio 5 strenger bei Pfaden),
     # nicht dass sie gut klingt.
     cfg.override("tts", {"enabled": True, "features": {"web_read_aloud": True}})
-    cfg.override("stt", {"enabled": False})
     cfg.override("rss", {"enabled": False})
     cfg.override("api", {"enabled": False})
     # Logverzeichnis und Ablage bewusst **auseinander**: was in die Ablage
@@ -142,7 +141,7 @@ def _running_app(workdir, **storage_overrides):
     # dort hängt auch die Prüfung auf installierte Pakete.
     with patch(
         "yulyen_ai.ui.webui_features.module_available",
-        lambda name: name != "faster_whisper",
+        lambda name: True,
     ):
         ui = AppFactory().get_ui()
     sys.modules["yulyen_ai.tts.piper_tts"] = _fake_piper_module()
