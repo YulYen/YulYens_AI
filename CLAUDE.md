@@ -36,6 +36,9 @@ Archiv, Changelog) findet sich mit `grep -rn "X" docs/entwurf`.
   beantwortet sind: *Ist Code betroffen?* (`config.yaml`, Ensemble-YAML und
   Locales zählen als Code) und *braucht es eine `CHANGELOG.md`-Zeile?* Ein
   Übersetzungspaar `docs/{de,en}/…` ist eine Änderung. Im Zweifel Branch.
+  **Backlog-Änderungen** (`backlog.md`, `backlog_archiv.md`) gehen ohne
+  Rückfrage direkt auf `main` — von Yul ausdrücklich freigegeben (2026-11-30),
+  auch für Claude-Sitzungen, die sonst nur auf ihren eigenen Branch pushen.
 - **Doku gehört zur Änderung, nicht danach.** Vor dem Commit durchsehen:
 
   | Was geändert wurde | Wo es nachgezogen werden muss |
