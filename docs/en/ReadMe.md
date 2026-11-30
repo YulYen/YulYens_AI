@@ -34,7 +34,7 @@ See also: [Features.md](Features.md)
   - **Doris**: sarcastic, humorous, cheeky
   - **Peter**: fact-oriented, analytical
   - **Popcorn**: playful, child-friendly
-- **Extensible foundation** for future features (e.g., LoRA fine-tuning, tool use, RAG)
+- **Extensible foundation** for future features (e.g., tool use, RAG)
 - **KISS principle**: simple, transparent architecture
 
 ---

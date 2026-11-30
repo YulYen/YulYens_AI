@@ -32,6 +32,11 @@ in them turns out to be wrong, it gets corrected in a later entry.
 
 ### Breaking
 
+- **The 👍/👎 buttons on answers are gone.** They wrote ratings to
+  `data/feedback_votes.jsonl` as training data, and that training is no longer
+  pursued. An existing `data/feedback_votes.jsonl` stays where it is and is
+  neither read nor written any more — keep it or delete it.
+
 - **`POST /ask` is gone — ask through `/v1/chat/completions`.** It could do
   nothing the OpenAI-compatible endpoint cannot: send
   `{"model": "<persona>", "messages": [{"role": "user", "content": "<question>"}]}`
@@ -136,6 +141,18 @@ in them turns out to be wrong, it gets corrected in a later entry.
   like `thinking: true` no longer passes silently. An ensemble of your own
   with extra keys there shows up as a warning (`/healthz`: `degraded`);
   nothing else changes, the start still runs.
+
+### Deprecated
+
+- **Every feature now has a status** — a table at the top of
+  `docs/en/Features.md`: ✅ standard, 🌟 on its way, 😎 experimental, 🤔 on
+  probation. Changing or removing an experimental feature is a MINOR change
+  from now on; it is still listed here.
+- **On probation (🤔) as of this release:** the Ask-All verdict 🎭, the
+  history card with full-text search, the JSON exchange (download/upload,
+  `/save`), the MCP server, text-to-speech and voice input. Each may be removed
+  at the earliest in the release after this one. The conversation store
+  itself is not on probation.
 
 ### Removed
 

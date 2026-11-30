@@ -26,7 +26,6 @@ from yulyen_ai.core.dummy_llm_core import DummyLLMCore
 from yulyen_ai.core.streaming_provider import YulYenStreamingProvider
 from yulyen_ai.rss.feeds import RssCache
 from yulyen_ai.storage.store import SqliteStore
-from yulyen_ai.ui.feedback import store_index_of
 from yulyen_ai.ui.session import SessionContext
 from yulyen_ai.ui.webui_chat import ChatController
 from yulyen_ai.wiki.lookup import WikiLookup
@@ -120,21 +119,6 @@ def test_the_prompt_is_still_compressed(strategy, tmp_path):
     # Der Füllstand zählt, was gesendet wird — sonst komprimierte jeder Turn neu.
     assert approx_token_count(history) < NUM_CTX
     assert approx_token_count(history) == approx_token_count(prompt_only(history))
-
-
-def test_a_vote_still_points_at_the_right_stored_message(tmp_path):
-    """Ablage und Zählregel müssen nach der Kompression dieselbe Folge sehen."""
-    store, conversation_id, history, bubbles, _core = _chat_through_the_webui(
-        "heuristic", tmp_path
-    )
-    _ref, stored = store.load(conversation_id)
-
-    for row, bubble in enumerate(bubbles):
-        if bubble["role"] != "assistant" or not bubble["content"].startswith("ECHO"):
-            continue
-        index = store_index_of(bubble["content"], row, bubbles, history)
-        assert index is not None, "auch eine alte Antwort bleibt bewertbar"
-        assert stored[index]["content"] == bubble["content"]
 
 
 def test_shrinking_marks_instead_of_dropping():

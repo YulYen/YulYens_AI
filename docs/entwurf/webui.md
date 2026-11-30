@@ -13,8 +13,7 @@ Ein mechanischer „fünf Controller"-Schnitt hätte fünf Module mit sechs bis 
 Konstruktor-Argumenten ergeben, die weiter ins WebUI zurückrufen: mehr Dateien,
 dieselbe Kopplung, plus eine Indirektion.
 
-Der Test ist deshalb: **besitzt das Modul eine Regel?** `feedback.py` besitzt
-„ein nicht deutbarer Vote-Index wird verworfen, nicht geraten". `history_access.py`
+Der Test ist deshalb: **besitzt das Modul eine Regel?** `history_access.py`
 besitzt „jeder Zugriff trägt `user`". `webui_chat.py` besitzt den
 Stream-Lebenszyklus (Button-Updates im selben Yield, genau ein
 `record_conversation`, Kill-Switch über Identität). `webui_features.py` besitzt
@@ -109,7 +108,7 @@ Der frühere `pydantic==2.9.2`-Pin (bool-Schemas ab 2.10 ließen `gradio_client`
 
 ### ⚠️ Der Chat läuft im `messages`-Format — und was zurückkommt, ist anders
 Seit #61a ist eine Anzeige-Zeile *eine* Nachricht (`{"role", "content"}`); das
-Paarformat ist in Gradio 6 ersatzlos weg. Drei Dinge, die dabei teuer waren:
+Paarformat ist in Gradio 6 ersatzlos weg. Zwei Dinge, die dabei teuer waren:
 
 1. **`content` kommt als Liste zurück, nicht als String.** Wir hängen
    `{"role": "assistant", "content": "Text"}` an; Gradio reicht die Zeile als
@@ -117,11 +116,9 @@ Paarformat ist in Gradio 6 ersatzlos weg. Drei Dinge, die dabei teuer waren:
    zurück. Mit `str()` wird daraus `"[{'text': …}]"`. **Jeder Verbraucher liest
    den Text durch `webui_format.bubble_text`** — beide Formen stehen im selben
    Verlauf nebeneinander (frisch angehängte Zeilen sind noch Strings).
-2. **`evt.index` ist flach**, kein `[row, col]`. Ein nicht deutbarer Index wird
-   **verworfen statt geraten**: der frühere Rückfall auf „letzte Antwort" schrieb
-   eine plausibel aussehende, falsch zugeordnete Trainingszeile (#65 → #7).
-3. Die Zählregel selbst ist unverändert: die k-te Antwort-Bubble ist die k-te
-   `assistant`-Nachricht im Verlauf, Hinweis-Bubbles zählen nicht mit.
+2. **`evt.index` ist flach**, kein `[row, col]` — das betraf den Daumen
+   (`.like()`), der mit 4.0 gegangen ist. Wer wieder ein Event mit Index an den
+   Chatbot hängt: ein nicht deutbarer Index wird **verworfen statt geraten**.
 
 ### ⚠️ Zwei Skripte, zwei Formen — und die Verwechslung ist stumm (#69/#61a)
 Der Theme-Umschalter hat zwei Teile, und Gradio 6 will sie **unterschiedlich**:

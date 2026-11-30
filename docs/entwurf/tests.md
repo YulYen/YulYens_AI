@@ -31,8 +31,7 @@ Die Kommandos stehen im `Makefile` (und in `CLAUDE.md`), die Fixtures in
 ### Der Browser-Rauchtest prüft das, was in-process unsichtbar ist
 `tests/test_web_ui_wiring.py` baut die Oberfläche ohne Server und fängt
 verrutschte Bindungen. **Was das Frontend entscheidet, sieht es nicht:** ob ein
-Generator seine Yields ausliefert, ob ein Klick die Seite neu lädt, ob ein
-Daumen ankommt. Genau diese Klasse war im Projekt teuer — #35 (Button-Tausch als
+Generator seine Yields ausliefert, ob ein Klick die Seite neu lädt. Genau diese Klasse war im Projekt teuer — #35 (Button-Tausch als
 Folge-Event kostete 3,5 s), #69 (der Theme-Link kostete die ganze Sitzung), die
 Dataframe-Stolperfalle.
 
@@ -40,7 +39,7 @@ Dataframe-Stolperfalle.
 im echten Chromium: Tokens kommen an, Senden↔Stop tauscht, Statuszeile
 erscheint, der Theme-Umschalter lädt **nicht** neu (nachgestellt am getippten,
 nicht abgeschickten Text) und überlebt trotzdem einen echten Reload, die
-Verlauf-Karte fehlt ohne Anmeldung, ein Daumen landet im Vote-Log.
+Verlauf-Karte fehlt ohne Anmeldung, eine Antwort trägt keine Bewertungsdaumen (seit 4.0).
 
 Zwei Dinge, die beim Bauen wehtaten und beim nächsten Mal Zeit sparen:
 - **Nicht auf `networkidle` warten.** Gradio hält eine Verbindung offen, der

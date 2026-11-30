@@ -74,6 +74,16 @@ Bruch: `briefing:` → `rss:` wurde bis 3.x weitergelesen und warnte, das gehör
 unter „Changed". Den Alias in 4.0 zu streichen war dann der Bruch — er steht
 unter „Breaking".
 
+**Ausnahme: experimentelle Funktionen (😎, 🤔).** Was in der Status-Tabelle
+oben in `docs/{de,en}/Features.md` als experimentell steht, *bevor* das
+Release erscheint, gehört nicht zum Vertrag: es zu ändern oder zu entfernen ist
+MINOR. Es steht trotzdem im Changelog — als `Removed` oder `Changed`, nicht
+unter `Breaking` —, und eine 🤔-Funktion war vorher unter `Deprecated`
+angekündigt. Wer eine ✅-Funktion herabstuft, um sie billig streichen zu
+können, hat den Bruch nur verschoben: das Herabstufen selbst steht dann im
+Changelog, und gestrichen wird frühestens ein Release später. Regeln zum Status:
+[arbeitsweise.md](arbeitsweise.md#jede-funktion-hat-einen-status-2026-11-30).
+
 Die Stelle wird **beim Taggen** entschieden, nicht vorher: man liest den
 `Unreleased`-Abschnitt und sieht es. Steht dort etwas unter „Breaking", ist es
 MAJOR.

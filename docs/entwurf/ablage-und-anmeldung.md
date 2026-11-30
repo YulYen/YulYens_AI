@@ -41,18 +41,9 @@ einer bestehenden Ablage noch liegen.
 - **Ask-All** sind vier parallele Antworten auf *eine* Frage. Das Datenmodell
   der Ablage ist „eine Persona, ein Faden"; Ask-All hineinzuzwingen hieße, eine
   Form zu erfinden, die niemand braucht. Die Ansicht ist ohnehin ein
-  `gr.Markdown` ohne Daumen — es hängt also auch kein Feedback daran.
+  `gr.Markdown`.
 - **Self-Talk** erzeugt ein Artefakt, kein Nutzergespräch: zwei Personas reden
   miteinander, der Nutzer gibt nur den Startprompt.
-
-**Die Fußnote zu Self-Talk, damit sie niemand neu entdecken muss:** anders als
-Ask-All schreibt er in **dasselbe** `chatbot` wie der Einzelchat — an dem die
-👍/👎 hängen. Ein Daumen dort wird also geschrieben, aber mit **leerer
-`conversation_id`**, weil es kein Gespräch gibt. Derselbe Zustand wie ohne
-Anmeldung (#72), nur auf einem zweiten Weg erreichbar. Der Preis ist bekannt und
-klein: genau diese Vote-Zeilen lassen sich später nicht gegen Persona, Modell
-und Verlauf joinen — wofür #65 gebaut wurde. Wer die Entscheidung umdreht, fängt
-bei Self-Talk an, nicht bei Ask-All.
 
 **Der Datei-Im-/Export bleibt, ist aber abschaltbar** (`storage.file_exchange`, Default an) — er ist etwas anderes als die Ablage. `conversation_io_terminal.py`
 (JSON hoch-/runterladen im WebUI, `/save` und Laden im Terminal) ist der
@@ -197,7 +188,7 @@ trennen ihre Leser:
 | Wer liest | fragt | sieht komprimierte Turns |
 |---|---|---|
 | `stream()`, Füllstand (`_token_stats`), Statuszeile | `prompt_only` | nein |
-| Ablage (`sync`), Vote-Zählregel | `recorded_turns` | ja |
+| Ablage (`sync`) | `recorded_turns` | ja |
 | JSON-Download, `/save`, Markdown | `conversation_only` | ja, ohne Markierung |
 
 Verworfen wurden zwei Alternativen. Ein zweites Feld an der Sitzung („was
@@ -213,25 +204,13 @@ muss `prompt_only` fragen — sonst schickt er den ganzen Verlauf wieder mit.
 Bereits gekürzte Gespräche in einer bestehenden Ablage lassen sich nicht
 wiederherstellen; die Turns standen nirgends sonst.
 
-### Die Ablage und die Vote-Zählregel zählen dieselbe Folge (#87)
+### Die Ablage und die Vote-Zählregel zählten dieselbe Folge (#87)
 
-`store_index_of` (`ui/feedback.py`) zeigt auf eine Nachricht der Ablage, indem
-es im LLM-Verlauf zählt. Seit #60 steht injizierter Fremdkontext dort als
-`user` — `sync` filtert ihn heraus, die Zählregel zählte ihn weiter mit. Pro
-Wiki- oder RSS-Treffer vor der bewerteten Antwort lag `message_index` um eins
-zu weit hinten, und weil der Wortlaut des Votes aus der Ablage geholt wird
-(„die Ablage hat das letzte Wort"), stand im Feld `answer` dann die *nächste
-Frage* des Nutzers. Nachgestellt: 👍 auf „Ein Offline-Reader." schrieb
-`answer: "Und ZIM?"`.
-
-Beide Seiten benutzen jetzt `recorded_turns` — **eine** Stelle für „was steht
-in der Ablage". Wer den Filter in `sync` ändert, ändert ihn dort.
-
-**Vote-Zeilen aus Gesprächen mit Wiki-/RSS-Kontext, die vor dem Fix entstanden
-sind, sind unzuverlässig** (`message_index` und ggf. `answer`). Vor der
-Verwendung für #7 gegen die Ablage prüfen: stimmt `answer` nicht mit der
-Nachricht an `message_index` überein *und* ist diese keine `assistant`-Nachricht,
-ist die Zeile verschoben.
+*Seit 4.0 (2026-11-30) gibt es keine Votes mehr; der Abschnitt mit dem Fehlerbild
+steht im Stand `41fb5ce`.* Was davon bleibt: **eine** Stelle für „was steht in
+der Ablage", `recorded_turns`. Wer neben `sync` eine zweite Zählung über den
+Verlauf baut, nimmt dieselbe Funktion — zwei Zählregeln liefen schon einmal um
+einen Platz pro Wiki-Treffer auseinander.
 
 ### Ein hochgeladenes Gespräch gehört dem, der es hochlädt (#87)
 
@@ -254,8 +233,8 @@ fortgesetzte Gespräch im eigenen Verlauf fehlte. Der Handler bekommt jetzt
 | `header` | Identität aus dem Header eines vorgeschalteten Proxys |
 
 **Der Wert liegt in der Naht:** `user` hängt an jedem Gespräch in der Ablage
-(#54) und steht in jeder Feedback-Vote. Genau das
-brauchen #25 (Verlauf), #49 (Suche), #40b und #24 (Fakten über den Nutzer).
+(#54). Genau das
+brauchen #25 (Verlauf), #49 (Suche) und #24 (Fakten über den Nutzer).
 Die Identität wird **einmal pro Browser-Sitzung** über `demo.load` + `gr.Request`
 in ein `gr.State` geholt — nicht `gr.Request` an jeden Handler hängen, die
 Persona-Buttons laufen über `functools.partial`.
@@ -304,26 +283,11 @@ Klasse aus #89, „nie auf offen zurückfallen".
   über `logging.conversation_jsonl` (Default aus). Debug-Artefakt, keine Ablage
 - `wiki_proxy_[TIMESTAMP].log` — Wiki-Proxy-Log
 
-**Die Vote-Datei ist hier weg** und liegt seit dieser Runde in `data/`, neben
-der Ablage: `data/feedback_votes.jsonl` — 👍/👎-Bewertungen (#40), append-only,
-eine Zeile pro Vote, seit #65 mit `conversation_id`/`message_index` als
-Schlüssel in die Ablage.
-
-Der Grund ist derselbe Schnitt wie bei #54, nur eine Datei später. Alles in
-`logs/` ist **wegwerfbar**: Systemlogs erzählen von einem Lauf, Eval-Reports
-lassen sich neu fahren, der JSONL-Mitschnitt ist Debug-Material. Die Votes
-nicht — sie sind gesammeltes menschliches Urteil, nicht reproduzierbar und
-nicht nachträglich erzeugbar, und sie sind der Trainingsdaten-Kanal für #7. In
-einem Verzeichnis, das man beim Aufräumen leert, war das eine Frage der Zeit.
-
-Zwei Entwurfspunkte dazu: das Verzeichnis wird **aus `storage.path` abgeleitet**
-statt zweit-konfiguriert (die Votes zeigen auf genau diese Datenbank, also
-folgen sie ihr), und eine vorhandene Datei **zieht beim ersten Zugriff um**
-(`adopt_legacy_votes`). Ein Pfadwechsel ohne Umzug verliert still: die alten
-Zeilen blieben liegen, neue kämen woanders dazu, und auffallen würde es erst
-beim Zusammenstellen der Trainingsdaten. Liegen beide Dateien, wird **nichts**
-angefasst und laut gewarnt — welche die richtige ist, kann der Code nicht
-wissen, und Zusammenführen wäre geraten.
+Bis 4.0 gab es außerdem die Vote-Datei `data/feedback_votes.jsonl` (#40, #65) —
+bewusst neben der Ablage und nicht hier, weil `logs/` **wegwerfbar** ist:
+Systemlogs erzählen von einem Lauf, der JSONL-Mitschnitt ist Debug-Material.
+Die Votes sind mit 4.0 gegangen (das Training, für das sie sammelten, ruht);
+die Grenze bleibt: was nicht reproduzierbar ist, gehört nach `data/`.
 
 ### Geheimnisse werden als Bytes verglichen (#87)
 

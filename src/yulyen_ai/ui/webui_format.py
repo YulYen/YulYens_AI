@@ -47,8 +47,8 @@ def bubble_text(message: Any) -> str:
 
     ``content`` ist dort also eine **Liste von Teilen**, keine Zeichenkette.
     Wer sie mit ``str()`` nimmt, bekommt ``"[{'text': …}]"`` — und genau daran
-    scheiterte der Vote-Abgleich (#65) stumm: der Text fand sich nie im
-    LLM-Verlauf wieder, jede Bewertung fiel lautlos unter den Tisch.
+    scheiterte der Abgleich mit dem LLM-Verlauf schon einmal stumm (#65): der
+    Text fand sich dort nie wieder.
 
     Deshalb liest **jeder** Verbraucher den Text durch diese Funktion. Eine
     Liste ist ein Verlauf aus dem Frontend, ein String einer, den wir selbst
@@ -212,20 +212,3 @@ def conversation_markdown(ref: ConversationRef, messages: list[Message], t: Any)
         lines.append(f"**{who}:** {message.get('content', '')}")
         lines.append("")
     return "\n".join(lines)
-
-
-def find_question_for_row(chat_history: list[ChatMessage] | None, row: int) -> str:
-    """Die Frage, zu der die bewertete Antwort gehört (#40).
-
-    Rückwärts ab der bewerteten Zeile zur nächsten Nutzer-Nachricht: zwischen
-    Frage und Antwort können Hinweis-Bubbles stehen (Wiki, RSS, Kompression),
-    und ein geladenes Gespräch fängt nicht zwingend mit einer Frage an.
-    """
-    if not chat_history:
-        return ""
-    row = min(row, len(chat_history) - 1)
-    for index in range(row, -1, -1):
-        message = chat_history[index]
-        if isinstance(message, dict) and message.get("role") == "user":
-            return bubble_text(message)
-    return ""

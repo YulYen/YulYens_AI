@@ -122,10 +122,8 @@ def _running_app(workdir, **storage_overrides):
     cfg.override("stt", {"enabled": False})
     cfg.override("rss", {"enabled": False})
     cfg.override("api", {"enabled": False})
-    # Logverzeichnis und Ablage bewusst **auseinander**: der Vote-Log liegt
-    # neben der Ablage, nicht bei den Logs. Lägen beide im selben Verzeichnis,
-    # könnte der Test unten nicht zwischen altem und neuem Verhalten
-    # unterscheiden — er wäre grün geblieben, egal wohin geschrieben wird.
+    # Logverzeichnis und Ablage bewusst **auseinander**: was in die Ablage
+    # gehört, darf nicht zufällig unter `logs/` landen und trotzdem grün sein.
     cfg.override("logging", {"dir": str(workdir / "logs")})
     # Ablage an, aber ohne Anmeldung: genau die Lage aus #72, in der die
     # Verlauf-Karte wegfallen muss.
@@ -335,49 +333,22 @@ def test_without_a_login_there_is_no_history_card(page):
     expect(page.get_by_role("button", name="Verlauf", exact=False)).to_have_count(0)
 
 
-# ---- Feedback (#40/#65) ---------------------------------------------------
+# ---- Keine Bewertungsdaumen (seit 4.0) -----------------------------------
 
 
-def test_a_thumb_on_an_answer_is_written_to_the_vote_log(page, live_app):
-    """#40: der Daumen schreibt eine Zeile, #65: mit Schlüssel in die Ablage.
+def test_an_answer_carries_no_thumbs(page):
+    """Die 👍/👎-Votes sind mit 4.0 gegangen; `.like()` schaltete die Daumen ein.
 
-    Genau diese Zuordnung hängt am Chatbot-Format — sie ist das
-    Abbruchkriterium für die Gradio-5-Migration.
+    Gradio zeigt sie nur, solange ein `.like()`-Handler gebunden ist. Bleibt
+    einer stehen, erscheinen sie wieder — und ein Klick ginge ins Leere.
     """
     _pick_persona(page)
-    _ask(page, "Bewerte mich")
-    expect(page.get_by_text("ECHO: Bewerte mich")).to_be_visible(timeout=30_000)
+    _ask(page, "Ohne Daumen")
+    expect(page.get_by_text("ECHO: Ohne Daumen")).to_be_visible(timeout=30_000)
 
-    # Über die Rolle statt über Klassen: Gradio benennt den Daumen zwischen
-    # 4.44 und 5.x unterschiedlich (`like-button` und „like" gegen
-    # `icon-button` und „Like"). Der verankerte Regex trennt Like von Dislike
-    # und ist gegen die Schreibweise unempfindlich — `exact=True` wäre
-    # case-sensitiv und damit genau an dieser Stelle zerbrechlich.
-    #
-    # Dass hier ein *englisches* Wort steht, ist keine Nachlässigkeit: seit
-    # Gradio 6 ist der Name übersetzt, und die Sprache legt das `page`-Fixture
-    # fest (`locale="en-US"`). Der Anker ist dabei die halbe Miete — „Gefällt
-    # mir" ist ein Präfix von „Gefällt mir nicht", ein ungeankertes Muster
-    # träfe im Deutschen beide Daumen.
-    page.get_by_role("button", name=re.compile(r"^like$", re.I)).last.click()
-
-    # Neben der Ablage, nicht im Logverzeichnis: `logs/` ist wegwerfbar,
-    # gesammelte Bewertungen sind es nicht (sie sind der Trainingsdaten-Kanal
-    # für #7). Das Fixture legt beide Verzeichnisse deshalb getrennt an — der
-    # Pfad hier ist die eigentliche Zusicherung.
-    votes = live_app.workdir / "data" / "feedback_votes.jsonl"
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline and not votes.exists():
-        time.sleep(0.2)
-    assert votes.exists(), "kein feedback_votes.jsonl neben der Ablage geschrieben"
-    assert not (
-        live_app.workdir / "logs" / "feedback_votes.jsonl"
-    ).exists(), "der Vote-Log darf nicht im Logverzeichnis landen"
-
-    entries = [json.loads(line) for line in votes.read_text().splitlines() if line]
-    assert entries, "Vote-Log ist leer"
-    assert entries[-1]["vote"] in ("up", "down")
-    assert "ECHO: Bewerte mich" in entries[-1]["answer"]
+    expect(page.get_by_role("button", name=re.compile(r"^like$", re.I))).to_have_count(
+        0
+    )
 
 
 # ---- Dateien, die die App ausliefert -------------------------------------

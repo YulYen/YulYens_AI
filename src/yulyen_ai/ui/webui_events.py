@@ -196,22 +196,6 @@ def bind_events(
         queue=True,
     )
 
-    # Binding .like() auto-enables the thumb buttons on the chatbot (#40).
-    # history_state muss mit: nur daran lässt sich eine echte Antwort von
-    # einer Hinweis-Bubble unterscheiden (siehe _on_chat_like).
-    chatbot.like(
-        fn=ui._on_chat_like,
-        inputs=[
-            session_state,
-            chatbot,
-            meta_state,
-            history_state,
-            components["conversation_state"],
-        ],
-        outputs=[],
-        queue=False,
-    )
-
     if ask_all_card_btn is not None:
         ask_all_card_btn.click(
             fn=ui._on_show_ask_all,

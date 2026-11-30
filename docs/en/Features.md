@@ -2,6 +2,42 @@
 
 > ℹ️ **Translation notice (2026-07-04):** This document is an English translation of [`docs/de/Features.md`](../de/Features.md). For the authoritative German source, please refer to that file.
 
+## Feature status
+
+Not every feature is maintained the same way. The column tells you what you can
+rely on:
+
+| Status | Meaning |
+|---|---|
+| ✅ standard | maintained, documented, tested; broken only by a MAJOR release |
+| 🌟 on its way to standard | like 😎, with an open ticket for what is missing for ✅ |
+| 😎 experimental | stays, but without a guarantee: documented more briefly, may change in a MINOR release |
+| 🤔 on probation | experimental and a candidate for removal: it can go at the earliest in the release *after* the one that announces it — the changelog says so first |
+
+| Feature | Status |
+|---|---|
+| Personas, ensembles, solo chat in the web UI | ✅ |
+| Wikipedia integration (Kiwix) | ✅ |
+| Security mechanisms (guard) | ✅ |
+| Ask-All | ✅ |
+| OpenAI-compatible API (`/v1`), `/health`, `/healthz`, `--doctor` | ✅ |
+| Conversation store (SQLite) | ✅ |
+| Terminal UI | 😎 — gets no new features |
+| Email adapter | 😎 |
+| Login | 😎 |
+| News as a source (RSS) | 😎 |
+| Guest persona | 😎 |
+| AI dialog (self-talk) | 😎 |
+| Context compression "Karl" | 😎 |
+| Ask-All verdict 🎭 | 🤔 |
+| History card and full-text search | 🤔 |
+| JSON exchange (download/upload, `/save`) | 🤔 |
+| Personas as MCP tools | 🤔 |
+| Text-to-speech (Piper) | 🤔 |
+| Voice input (faster-whisper) | 🤔 |
+
+Anything not listed here belongs to a ✅ entry.
+
 ## Multiple AI personas
 
 The system comprises four distinct AI personas with their own personalities. By default every persona uses the same underlying language model (for one-on-one chats a persona can get its own, see "Solo and Orchestra") and differs through dedicated system prompts that determine tone and voice:
@@ -280,7 +316,7 @@ By default the web UI asks for **no login** — on a single-seat machine that wo
 - `local`: username and password from `ui.web.auth.users`. Passwords do not belong in the config in plain text — use `env:NAME`.
 - `header`: the identity comes from a reverse proxy in front (oauth2-proxy, Authelia, …). This is the route to putting a real identity provider such as Keycloak in front later — Gradio itself cannot do OpenID Connect.
 
-The username is recorded with every conversation in the store and in every 👍/👎 vote. The login applies whether or not a public share link is active.
+The username is recorded with every conversation in the store. The login applies whether or not a public share link is active.
 
 > **Important:** the login transmits passwords over HTTP in clear text. Without TLS it separates users from one another but does not protect against anyone reading the network traffic. The `header` mode trusts the header unconditionally and therefore belongs strictly behind a proxy that strips it from outside requests.
 
@@ -324,7 +360,6 @@ Robust usage is supported by extensive logging and automated tests:
 
 - **Conversations vs. logs:** The conversations themselves do **not** live in `logs/` but in the SQLite store (see "Finding conversations again"). `logs/` holds operational diagnostics: a rolling system log file (prefixed `yulyen_ai_...`) with internal processes and debug information. The raw JSONL transcript of the individual generation *attempts* (timestamps, model, persona, messages) can be switched on with `logging.conversation_jsonl: true` — it is a debugging tool and off by default.
 - **Wiki proxy logging:** The Wikipedia proxy service keeps its own log files for article requests and results. This makes it possible to trace wiki lookups and any errors separately from the main chat log.
-- **Answer feedback (👍/👎):** Every answer can be rated in the web UI. Each click appends a line to `data/feedback_votes.jsonl` — **next to the store, not in `logs/`**: anything in `logs/` may be cleared out at any time, whereas collected ratings are human judgement and cannot be reproduced. The location follows the directory of `storage.path`; a file left at the old location in `logs/` is adopted automatically on first use. Each line carries a timestamp, persona, model, question, answer, the vote and a reference to the stored conversation. The file is append-only (changing your mind adds a line rather than replacing the old one), so the history stays auditable. Intended as a data basis for quality comparisons and later finetuning.
 - **Automated tests:** A collection of pytest tests (in the `tests/` directory) verifies core system functions. For example, the tests ensure that personas are initialized correctly, the security filter works, and repeatable responses (such as Doris telling the same jokes) remain consistent. These tests help prevent regressions and maintain reliable orchestration.
 
 ## Security mechanisms

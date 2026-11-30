@@ -595,9 +595,8 @@ def build_ui(
         greeting_md = gr.Markdown("", visible=False)
         # `messages` seit #61a: das Paarformat ist in Gradio 5 deprecated und
         # in 6 ersatzlos weg — den Parameter `type` gibt es dort nicht mehr,
-        # er steht hier also nicht. Der Vote-Index (#65) hängt daran:
-        # `evt.index` ist ein flacher Index, kein `[row, col]`; siehe
-        # `_on_chat_like`. `buttons` ersetzt `show_copy_button` (Gradio 6).
+        # er steht hier also nicht. `buttons` ersetzt `show_copy_button`
+        # (Gradio 6).
         chatbot = gr.Chatbot(label="", visible=False, buttons=["copy"])
         # Quellen-Transparenz (#32): zugeklappt direkt unter dem Chat. Zeigt den
         # Text, den das Modell tatsächlich als Kontext bekommen hat — inklusive

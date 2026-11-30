@@ -12,7 +12,7 @@ hier verweist darauf.
 |---|---|
 | Guard, Wiki-/RSS-Kontext, einem neuen Kontext-Kanal | [docs/entwurf/guard.md](docs/entwurf/guard.md) |
 | WebUI, Gradio-Events, Sitzungszustand | [docs/entwurf/webui.md](docs/entwurf/webui.md) |
-| Ablage, Verlauf, Suche, Anmeldung, Votes, Logs | [docs/entwurf/ablage-und-anmeldung.md](docs/entwurf/ablage-und-anmeldung.md) |
+| Ablage, Verlauf, Suche, Anmeldung, Logs | [docs/entwurf/ablage-und-anmeldung.md](docs/entwurf/ablage-und-anmeldung.md) |
 | Antwortzeit, Holdback | [docs/entwurf/latenz.md](docs/entwurf/latenz.md) |
 | Tests, Test-Doubles, Browser-Test, Guard-Korpus | [docs/entwurf/tests.md](docs/entwurf/tests.md) |
 | Messen am Modell (Evals, Stoppuhr, Verkostung) | das Lab, siehe unten |
@@ -50,6 +50,11 @@ Archiv, Changelog) findet sich mit `grep -rn "X" docs/entwurf`.
   `tests/test_docs_consistency.py` prüft nur den mechanischen Teil (Kommandos
   gegen den Makefile). Ob ein Absatz noch stimmt, prüft kein Test. Ändert
   sich die deutsche Fassung, ändert sich die englische mit.
+- **Jede Funktion hat einen Status** (✅ 🌟 😎 🤔 🗑️), und zwar nur in der
+  Tabelle oben in `docs/{de,en}/Features.md`. 😎/🤔 tragen weniger Doku,
+  aber nie weniger Sicherheitstests; Neues startet als 😎 mit Default aus; die
+  Terminal-UI bekommt nichts Neues; Experimentelles zu streichen ist MINOR
+  ([arbeitsweise.md](docs/entwurf/arbeitsweise.md#jede-funktion-hat-einen-status-2026-11-30)).
 - **Datierte Berichte werden nicht nachgezogen** (veröffentlichte
   Changelog-Einträge, Archiv-Einträge). Ist eine Aussage
   überholt, kommt ein datierter Hinweis davor. Ein Protokoll, das keine
@@ -130,7 +135,7 @@ faster-whisper (STT). Versionen und Pins: `requirements.txt`,
 | `src/yulyen_ai/launch.py` | Einstieg, gestartet als `python -m yulyen_ai` (`--doctor`, `--list-ensembles`, `--version`) |
 | `src/yulyen_ai/core/` | LLM-Abstraktion, Streamer + Moderator, Orchestrator (Ask-All), Fazit, AppFactory, Kontext-Kanäle, Karl |
 | `src/yulyen_ai/config/` | Config-Singleton, Ensemble-Loader, pydantic-Schema, i18n |
-| `src/yulyen_ai/ui/` | WebUI (aufgeteilt in Layout/Format/Chat/Ask-All/Features/Events), Terminal, Sitzung, Feedback, Verlauf, Self-Talk |
+| `src/yulyen_ai/ui/` | WebUI (aufgeteilt in Layout/Format/Chat/Ask-All/Features/Events), Terminal, Sitzung, Verlauf, Self-Talk |
 | `src/yulyen_ai/api/` | FastAPI: OpenAI-kompatibles `/v1` (einziger Frage-Weg über HTTP), `/health`, `/healthz` |
 | `src/yulyen_ai/security/tinyguard.py` | BasicGuard: benannte Regeln für Eingang, Kontext und Ausgang |
 | `src/yulyen_ai/wiki/`, `src/yulyen_ai/rss/` | die zwei Kontextquellen |
@@ -265,8 +270,8 @@ meist ein Fehler, der genau so passiert ist — steht in der verlinkten Datei.
   optionaler Schritt (`_OPTIONAL_MIGRATIONS`, z. B. FTS5) hält die Kette an,
   statt die ganze Ablage zum `NullStore` zu machen.
 - **Sucheingabe ist Text, nicht FTS5-Syntax** (`_fts_query` quotet jedes Wort).
-- Aufzeichnen darf **nie** den Stream abbrechen. Votes liegen in
-  `data/feedback_votes.jsonl`, nicht in `logs/` (das ist wegwerfbar).
+- Aufzeichnen darf **nie** den Stream abbrechen. Was bleiben soll, liegt
+  neben der Ablage in `data/`, nicht in `logs/` (das ist wegwerfbar).
 - **Anmeldung:** `provider: local` ohne auflösbaren Nutzer bricht den Start ab,
   ein unbekannter Provider ebenso (#89) — nie auf „offen" zurückfallen;
   `header` nur hinter einem Proxy, der den Header von außen entfernt.
@@ -285,8 +290,7 @@ meist ein Fehler, der genau so passiert ist — steht in der verlinkten Datei.
   einen Zusammenbau, der an einer Nebenwirkung hängt, mindestens ein Test gegen
   das echte Gegenstück, nicht gegen eine Attrappe.
 - **`content` kommt als Liste zurück** — jeder Leser geht durch
-  `webui_format.bubble_text`. `evt.index` ist flach; ein nicht deutbarer Index
-  wird verworfen, nicht geraten.
+  `webui_format.bubble_text`.
 - **`launch(js=…)` will einen Anweisungsblock, `click(js=…)` eine
   Pfeilfunktion** — die Verwechslung ist stumm. Ein Link ist ein Reload und
   damit eine neue Sitzung; alles rein Clientseitige gehört in `js=`.
@@ -383,10 +387,10 @@ Interpreter.
 - **Das Lab misst, das Orchester entscheidet:** ändert eine Messung einen
   Default, steht die Entscheidung hier (Changelog, Archiv) und muss ohne den
   privaten Bericht verständlich sein.
-- **Das Training** (#7, LoRA) lebt in `YulYen/YulYens_AI_Training`.
-  `transformers` ist hier **absichtlich** nicht importierbar: Gradio 6 verlangt
-  `huggingface_hub>=1.0`, `transformers` 4.43 `<1.0`. Den ImportError nicht
-  „reparieren" und kein Trainings-venv daneben anlegen.
+- **Das Training** (#7, LoRA) ruht seit 2026-11-30 in
+  `YulYen/YulYens_AI_Training`. `transformers` bleibt hier **absichtlich**
+  nicht importierbar: Gradio 6 verlangt `huggingface_hub>=1.0`, `transformers`
+  4.43 `<1.0`. Den ImportError nicht „reparieren".
 
 ## Backlog
 

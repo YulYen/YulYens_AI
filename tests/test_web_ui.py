@@ -19,7 +19,6 @@ from yulyen_ai.config.texts import Texts
 from yulyen_ai.core.context_injection import is_injected, prompt_only
 from yulyen_ai.core.streaming_provider import StreamStats
 from yulyen_ai.rss.feeds import RssCache, RssItem
-from yulyen_ai.storage import NullStore
 from yulyen_ai.ui.session import SessionContext
 from yulyen_ai.ui.web_ui import WebUI
 from yulyen_ai.ui.webui_layout import (
@@ -1197,81 +1196,6 @@ def test_persona_selected_updates_toggles_read_aloud_button():
         assert _named(updates)["read_aloud_btn"]["visible"] is enabled
 
 
-# --- Feedback votes (#40) ---------------------------------------------------
-
-
-def _fake_like(index=2, value="Antwort!", liked=True):
-    return SimpleNamespace(index=index, value=value, liked=liked)
-
-
-def _read_votes(path):
-    with open(path, encoding="utf-8") as f:
-        return [json.loads(line) for line in f]
-
-
-def test_chat_like_unpacks_the_gradio_event(tmp_path):
-    """Die **Naht**: `_on_chat_like` packt `evt` aus, mehr nicht (#56).
-
-    Die Regeln selbst stehen in `tests/test_feedback.py` und laufen dort ohne
-    Gradio und ohne WebUI. Hier wird nur geprueft, dass Index, Daumen und
-    Wortlaut aus dem Event richtig ankommen — genau das ist das Stueck, das
-    `FeedbackLog` nicht selbst pruefen kann.
-    """
-    web_ui = _create_web_ui()
-    web_ui.feedback_log_path = str(tmp_path / "votes.jsonl")
-    history = [
-        {"role": "user", "content": "Frage"},
-        {"role": "assistant", "content": "Antwort"},
-    ]
-
-    web_ui._on_chat_like(
-        SessionContext(),
-        history,
-        {"persona": "DORIS", "model": "m1"},
-        list(history),
-        "c-1",
-        _fake_like(index=1, value="Antwort", liked=False),
-    )
-
-    vote = _read_votes(web_ui.feedback_log_path)[0]
-    assert vote["index"] == 1
-    assert vote["vote"] == "down"
-    assert vote["answer"] == "Antwort"
-    assert vote["message_index"] == 1
-
-
-def test_chat_like_selftalk_uses_start_prompt_and_meta_persona(tmp_path):
-    """Zweite Naht-Aussage: die Persona kommt aus `meta`, sonst aus der Sitzung."""
-    web_ui = _create_web_ui()
-    session = SessionContext()
-    web_ui.feedback_log_path = str(tmp_path / "votes.jsonl")
-    history = [
-        {"role": "user", "content": "Prompt"},
-        {"role": "assistant", "content": "LEAH: Hi"},
-        {"role": "assistant", "content": "DORIS: Na?"},
-    ]
-    llm_history = [
-        {"role": "user", "content": "Prompt"},
-        {"role": "assistant", "content": "LEAH: Hi"},
-        {"role": "assistant", "content": "DORIS: Na?"},
-    ]
-    meta = {"persona": "self-talk:LEAH,DORIS", "model": "m1", "app": "web"}
-
-    web_ui._on_chat_like(
-        session,
-        history,
-        meta,
-        llm_history,
-        "c-1",
-        _fake_like(index=2, value="DORIS: Na?"),
-    )
-
-    vote = _read_votes(web_ui.feedback_log_path)[0]
-    assert vote["question"] == "Prompt"
-    assert vote["persona"] == "self-talk:LEAH,DORIS"
-    assert vote["answer"] == "DORIS: Na?"
-
-
 # ---- Stream-Steuerung: Stop + Regenerate (#35) -------------------------------
 
 
@@ -1324,11 +1248,8 @@ def test_stop_button_ends_the_stream_and_keeps_the_partial_answer():
     assert "web_stream_stopped_suffix" in reply  # Locale-Key via Test-Stub
     assert stream.closed, "der Token-Stream muss beim Stop geschlossen werden"
 
-    # Anzeige und LLM-Verlauf sagen dasselbe — inklusive Suffix. Daran hängt
-    # der Vote-Kanal (#65): die Ablage wird aus dem Verlauf gespiegelt, und ein
-    # Vote auf die Teilantwort soll auf dieselbe Zeile zeigen, die er zitiert.
-    # #65 nahm an, hier liefe etwas auseinander; das stimmt seit #35/#59 nicht
-    # mehr, und dieser Satz hält fest, dass es so bleibt.
+    # Anzeige und LLM-Verlauf sagen dasselbe — inklusive Suffix: die Ablage
+    # wird aus dem Verlauf gespiegelt und soll zeigen, was der Nutzer sah.
     assert outputs[-1][2][-1] == {"role": "assistant", "content": reply}
 
 
@@ -1855,7 +1776,7 @@ def test_stream_reply_publishes_the_status_only_at_the_end():
     assert "10.0" in final["value"]
 
 
-# ---- Identität in Log und Votes (#53) --------------------------------------
+# ---- Identität in Log und Ablage (#53) ------------------------------------
 # Ohne Anmeldung ändert sich nichts am Verhalten — nur das Feld ist jetzt da,
 # weil #25 und #24 sich darauf verlassen können sollen.
 
@@ -2753,40 +2674,6 @@ def test_ask_all_shows_a_partial_answer_before_the_persona_is_done():
     assert "Teil" in results and "Fertig" in results
 
 
-# --- Vote-Kanal an der Ablage (#65) -----------------------------------------
-
-
-def test_a_vote_still_works_without_a_store(tmp_path):
-    """Dritte Naht-Aussage: `WebUI._store_text` ueber einem `NullStore`.
-
-    Ohne Anmeldung zeichnet die WebUI nichts auf (#72) — der Vote bleibt
-    trotzdem. Eine verlorene Bewertung waere der teurere Verlust: dann fehlt
-    der einzige Kanal, ueber den ein Mensch dem Modell etwas sagt. Dass
-    `FeedbackLog` mit einem *werfenden* Loader zurechtkommt, steht in
-    `test_feedback.py`; hier geht es um den Weg dorthin.
-    """
-    web_ui = _create_web_ui()
-    web_ui.feedback_log_path = str(tmp_path / "votes.jsonl")
-    web_ui.factory.get_store = lambda: NullStore()
-    history = [
-        {"role": "user", "content": "Frage"},
-        {"role": "assistant", "content": "Antwort"},
-    ]
-    llm_history = [
-        {"role": "user", "content": "Frage"},
-        {"role": "assistant", "content": "Antwort"},
-    ]
-
-    web_ui._on_chat_like(
-        SessionContext(), history, {}, llm_history, "", _fake_like(index=1)
-    )
-
-    vote = _read_votes(web_ui.feedback_log_path)[0]
-    assert vote["answer"] == "Antwort"
-    assert vote["conversation_id"] == ""
-    assert vote["message_index"] == 1
-
-
 # --- RSS als Kontextquelle im normalen Chat (#73) ----------------------------
 
 
@@ -2900,64 +2787,6 @@ def test_the_source_stays_active_when_only_the_button_is_off():
     assert [
         m for m in outputs[-1][2] if m["role"] == "system"
     ], "die automatische Injektion hängt nicht am Knopf"
-
-
-# ---- Wo die Vote-Datei landet (#40/#7) -----------------------------------
-#
-# Sie liegt neben der Ablage, weil ihre Zeilen ueber `conversation_id` genau
-# dorthin verweisen — und weil `logs/` ein Verzeichnis ist, das man beim
-# Aufraeumen leert. Gesammelte Bewertungen sind nicht reproduzierbar.
-
-
-_UNSET = object()
-
-
-def _ui_with_storage(path=_UNSET, *, storage=_UNSET):
-    """WebUI mit einer bestimmten `storage`-Sektion.
-
-    Entweder `path` (dann wird die Sektion drumherum gebaut) oder `storage`
-    direkt, für die Fälle ohne Pfad.
-    """
-    if storage is _UNSET:
-        storage = {"enabled": True, "path": path}
-    cfg = SimpleNamespace(texts={}, t=lambda key, **kwargs: key, storage=storage)
-    return WebUI(
-        factory=factory_double(),
-        config=cfg,
-        wiki=WikiLookup(),
-        web_host="127.0.0.1",
-        web_port="7860",
-    )
-
-
-def test_the_vote_log_follows_the_store_directory():
-    """Verlegt jemand `storage.path`, ziehen die Votes mit."""
-    ui = _ui_with_storage("/srv/yulyen/ablage/conversations.sqlite3")
-
-    assert ui._votes_dir() == "/srv/yulyen/ablage"
-
-
-@pytest.mark.parametrize("storage", [None, {}, {"enabled": False}, {"path": None}])
-def test_the_vote_log_never_lands_in_the_log_directory(storage):
-    """Der eigentliche Punkt — auch wenn gar keine Ablage konfiguriert ist.
-
-    Ohne Anmeldung zeichnet die WebUI nichts auf (#72), Votes schreibt sie
-    trotzdem. Genau dann darf der Pfad nicht nach `logs/` zurückfallen.
-    """
-    ui = _ui_with_storage(storage=storage)
-
-    assert ui._votes_dir() == "data"
-
-
-def test_a_bare_filename_does_not_produce_an_empty_directory():
-    """`storage.path: "conv.sqlite3"` hat kein Verzeichnis — dann greift der Default.
-
-    Ohne diesen Zweig waere das Ergebnis der leere String, und die Datei laege
-    im aktuellen Arbeitsverzeichnis statt in `data/`.
-    """
-    ui = _ui_with_storage("conv.sqlite3")
-
-    assert ui._votes_dir() == "data"
 
 
 # ---- Suche in der Verlauf-Karte (#49) --------------------------------------
