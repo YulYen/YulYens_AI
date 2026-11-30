@@ -34,7 +34,6 @@ rely on:
 | JSON exchange (download/upload, `/save`) | 🤔 |
 | Personas as MCP tools | 🤔 |
 | Text-to-speech (Piper) | 🤔 |
-| Voice input (faster-whisper) | 🤔 |
 
 Anything not listed here belongs to a ✅ entry.
 
@@ -195,10 +194,6 @@ Integrated **Piper-based text-to-speech output** is available in both interfaces
 - **Platforms:** automatic WAV creation and playback in the terminal UI works on all three platforms. Windows uses `winsound` from the standard library; Linux and macOS dispatch to the usual command-line players (`paplay`, `aplay` or `ffplay` on Linux, `afplay` on macOS) — no extra dependency. If no player is found, playback is skipped silently and the WAV still lands in `out/`.
 
 This allows replies to be consumed not only as text but also immediately as audio.
-
-## Speech input (STT)
-
-The other direction works too: in the web UI you can **speak** instead of typing. With `stt.enabled: true` and `faster-whisper` installed (`pip install faster-whisper "av<19"`), a microphone appears next to the input field. Record → stop → the transcript is appended to the input field and can still be edited before sending — recognition does not replace sending, it only fills the field. The first recording loads the Whisper model (once, including a download) and therefore takes noticeably longer than the ones after it. With `stt.device: auto` (the default) recognition uses the graphics card if its CUDA libraries are installed and otherwise falls back to the CPU on its own; setting `cuda` explicitly shows the error instead. Size and language live under `stt.model` and `stt.language`; details in [src/yulyen_ai/stt/ReadMe.md](../../src/yulyen_ai/stt/ReadMe.md).
 
 ## Monitoring endpoints
 

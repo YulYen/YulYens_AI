@@ -189,7 +189,6 @@ PERSONA_OUTPUT_KEYS = (
     "self_talk_persona_b",
     "self_talk_prompt",
     "self_talk_start_btn",
-    "mic_audio",
     "briefing_btn",
     "read_aloud_btn",
     "tts_audio",
@@ -286,7 +285,6 @@ def build_ui(
     model_hint,
     model_choices,
     model_value,
-    mic_label,
     briefing_label,
     read_aloud_label,
     stop_label,
@@ -402,8 +400,6 @@ def build_ui(
                 /* Profi-Option (Modell-Wechsel): bewusst dezent gehalten */
                 .advanced-accordion { margin-top: 8px; }
                 .advanced-hint { font-size: 0.85rem; opacity: 0.7; }
-                /* Mikrofon (STT) kompakt neben dem Eingabefeld halten */
-                .mic-input { max-height: 110px; }
                 /* Vorlesen-Player (TTS): schmal, ohne Beschriftung */
                 .tts-audio { max-height: 80px; }
                 /* Quellen (#32): der injizierte Text kann lang sein — scrollen
@@ -665,19 +661,6 @@ def build_ui(
                 scale=1,
                 min_width=140,
             )
-            # Spracheingabe (STT, optional): unsichtbar bis eine Persona gewählt
-            # ist UND faster-whisper installiert ist (WebUI.stt_available).
-            mic_audio = gr.Audio(
-                sources=["microphone"],
-                type="filepath",
-                label=mic_label,
-                visible=False,
-                scale=2,
-                min_width=200,
-                buttons=[],
-                waveform_options=gr.WaveformOptions(show_recording_waveform=False),
-                elem_classes="mic-input",
-            )
         new_chat_btn = gr.Button(
             new_chat_label, visible=False, elem_classes="new-chat-btn"
         )
@@ -877,7 +860,6 @@ def build_ui(
         "model_dropdown": model_dropdown,
         "model_status": model_status,
         "orchestra_md": orchestra_md,
-        "mic_audio": mic_audio,
         "briefing_btn": briefing_btn,
         "read_aloud_btn": read_aloud_btn,
         "tts_audio": tts_audio,

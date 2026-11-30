@@ -102,7 +102,7 @@ Details: [versionierung.md](docs/entwurf/versionierung.md).
 | Ollama, Modell | nicht da — kein Test braucht es (Messungen: Lab) | da |
 | spaCy `de_core_news_lg` | nicht da → Keyword-/Wiki-Tests übersprungen | da |
 | Playwright | Hook installiert das Paket passend zum Chromium unter `/opt/pw-browsers` → **`make test-browser` läuft** | nach Bedarf |
-| Kiwix/ZIM, Piper, faster-whisper, echter Mailserver, Windows | nichts davon | teils |
+| Kiwix/ZIM, Piper, echter Mailserver, Windows | nichts davon | teils |
 | `git push` | Branches und `main` ja, **Tag-Refs nein** (403 vom Gateway) | alles |
 
 - **Vor jeder Aussage über die Historie** (Tags, Alter, Commit-Zahl):
@@ -124,8 +124,8 @@ Kein Cloud-Zwang. Offline-Wikipedia via Kiwix integriert. Zwei UIs: Terminal und
 
 **Start:** `python -m yulyen_ai -e classic`
 
-Python 3.12+, Ollama, Gradio, FastAPI, spaCy + Kiwix, Piper (TTS),
-faster-whisper (STT). Versionen und Pins: `requirements.txt`,
+Python 3.12+, Ollama, Gradio, FastAPI, spaCy + Kiwix, Piper (TTS).
+Versionen und Pins: `requirements.txt`,
 `requirements-dev.txt`, `pyproject.toml`.
 
 ## Verzeichnisse
@@ -140,7 +140,7 @@ faster-whisper (STT). Versionen und Pins: `requirements.txt`,
 | `src/yulyen_ai/security/tinyguard.py` | BasicGuard: benannte Regeln für Eingang, Kontext und Ausgang |
 | `src/yulyen_ai/wiki/`, `src/yulyen_ai/rss/` | die zwei Kontextquellen |
 | `src/yulyen_ai/storage/`, `src/yulyen_ai/auth/` | Gesprächs-Ablage (SQLite) und Identitäts-Naht |
-| `src/yulyen_ai/email_adapter/`, `src/yulyen_ai/mcp_adapter/`, `src/yulyen_ai/tts/`, `src/yulyen_ai/stt/` | opt-in Kanäle |
+| `src/yulyen_ai/email_adapter/`, `src/yulyen_ai/mcp_adapter/`, `src/yulyen_ai/tts/` | opt-in Kanäle |
 | `src/yulyen_ai/version.py` | die einzige Quelle der Version |
 | `tests/guard_redteam.yaml` | Guard-Red-Team-Korpus (Lader: `tests/guard_corpus.py`) |
 | `ensembles/<name>/` | `personas_base.yaml` + `locales/{de,en}/personas.yaml` |
@@ -347,7 +347,7 @@ make test-browser   # laufende WebUI im echten Chromium (~20 s in der Sandbox)
   `SimpleNamespace` — ein nacktes Mock ist für jedes Attribut wahr.
 - **Nach einem Gradio-Bump `make test-browser` von Hand** — kein anderes Gate
   schaut dorthin. Rollen-Selektoren, Locale festnageln, nie `networkidle`.
-- **Gradio-Ausgaben per Name prüfen** (`_named(updates)["mic_audio"]`), nie per
+- **Gradio-Ausgaben per Name prüfen** (`_named(updates)["read_aloud_btn"]`), nie per
   Position — eine Zahl prüft still die falsche Komponente, sobald das Layout
   wächst.
 

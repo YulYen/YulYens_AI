@@ -32,6 +32,13 @@ in them turns out to be wrong, it gets corrected in a later entry.
 
 ### Breaking
 
+- **Voice input (speech-to-text) is gone.** The microphone next to the input
+  field, the `stt:` section in `config.yaml` and the optional `faster-whisper`
+  integration are removed. If your `config.local.yaml` still has an `stt:`
+  section, delete it: the start logs a warning about an unknown key, and
+  `--doctor` and `/healthz` report it. You can uninstall `faster-whisper` and
+  `av`. Text-to-speech (read aloud) stays, on probation.
+
 - **The 👍/👎 buttons on answers are gone.** They wrote ratings to
   `data/feedback_votes.jsonl` as training data, and that training is no longer
   pursued. An existing `data/feedback_votes.jsonl` stays where it is and is
@@ -150,7 +157,7 @@ in them turns out to be wrong, it gets corrected in a later entry.
   from now on; it is still listed here.
 - **On probation (🤔) as of this release:** the Ask-All verdict 🎭, the
   history card with full-text search, the JSON exchange (download/upload,
-  `/save`), the MCP server, text-to-speech and voice input. Each may be removed
+  `/save`), the MCP server and text-to-speech. Each may be removed
   at the earliest in the release after this one. The conversation store
   itself is not on probation.
 

@@ -139,7 +139,6 @@ _CONFIG_SECTIONS = (
     "api",
     "security",
     "tts",
-    "stt",
     "email_adapter",
     "context_management",
 )

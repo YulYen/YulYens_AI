@@ -64,8 +64,6 @@ web_solo_hint: "Ein Gespräch zu zweit — wähle eine Persona. Hat sie ein eige
 web_solo_model_label: "eigenes Modell:"
 web_orchestra_title: "🎼 Orchester"
 web_orchestra_hint: "Alle Personas zusammen — im Orchester spielen alle auf {model_name}, auch die mit eigenem Modell."
-web_mic_label: "Spracheingabe (Mikrofon)"
-stt_error: "Spracheingabe fehlgeschlagen: {reason}"
 web_read_aloud_button: "Vorlesen 🔊"
 tts_error: "Vorlesen fehlgeschlagen: {reason}"
 tts_no_reply: "Noch keine Antwort zum Vorlesen."

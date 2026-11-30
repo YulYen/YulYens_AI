@@ -32,7 +32,6 @@ verlassen kann:
 | JSON-Austausch (Download/Upload, `/save`) | 🤔 |
 | Personas als MCP-Werkzeuge | 🤔 |
 | Text-to-Speech (Piper) | 🤔 |
-| Spracheingabe (faster-whisper) | 🤔 |
 
 Was hier nicht steht, gehört zu einem ✅-Eintrag.
 
@@ -195,10 +194,6 @@ Eine integrierte **Text-to-Speech-Ausgabe mit Piper** steht in beiden Oberfläch
 - **Plattformen:** Die automatische WAV-Erzeugung und -Wiedergabe in der Terminal-UI läuft auf allen drei Plattformen. Windows nutzt `winsound` aus der Standardbibliothek, Linux und macOS greifen auf die üblichen Kommandozeilen-Player zurück (`paplay`, `aplay` oder `ffplay` unter Linux, `afplay` unter macOS) — ohne zusätzliche Abhängigkeit. Findet sich kein Player, wird die Wiedergabe still übersprungen und die WAV-Datei liegt trotzdem in `out/`.
 
 So kann die KI-Antwort nicht nur gelesen, sondern unmittelbar auch als Audio ausgegeben werden.
-
-## Spracheingabe (STT)
-
-Umgekehrt lässt sich in der Web-UI auch **sprechen** statt tippen: Mit `stt.enabled: true` und einem installierten `faster-whisper` (`pip install faster-whisper "av<19"`) erscheint ein Mikrofon neben dem Eingabefeld. Aufnehmen → stoppen → das Transkript wird an das Eingabefeld angehängt und lässt sich vor dem Absenden noch bearbeiten — die Erkennung ersetzt das Senden also nicht, sie füllt nur das Feld. Die erste Aufnahme lädt das Whisper-Modell (einmalig, inklusive Download) und dauert deshalb spürbar länger als die folgenden. Mit `stt.device: auto` (Standard) nutzt die Erkennung die Grafikkarte, sofern deren CUDA-Bibliotheken installiert sind, und weicht sonst von selbst auf den Prozessor aus; wer `cuda` ausdrücklich setzt, bekommt stattdessen den Fehler angezeigt. Größe und Sprache stehen unter `stt.model` und `stt.language`; Details in [src/yulyen_ai/stt/ReadMe.md](../../src/yulyen_ai/stt/ReadMe.md).
 
 ## Monitoring-Endpunkte
 

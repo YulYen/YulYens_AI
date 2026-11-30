@@ -209,17 +209,6 @@ class TtsSection(BaseModel):
     voices: dict[str, Any] | None = None
 
 
-class SttSection(BaseModel):
-    model_config = _ALLOW_EXTRA
-
-    enabled: bool = False
-    model: str | None = None
-    device: str | None = None
-    compute_type: str | None = None
-    # `null` heißt Auto-Erkennung.
-    language: str | None = None
-
-
 class FeedEntry(BaseModel):
     model_config = _ALLOW_EXTRA
 
@@ -305,7 +294,6 @@ class ConfigSchema(BaseModel):
     context_management: ContextManagementSection | None = None
     logging: LoggingSection | None = None
     tts: TtsSection | None = None
-    stt: SttSection | None = None
     rss: RssSection | None = None
     email_adapter: EmailAdapterSection | None = None
 

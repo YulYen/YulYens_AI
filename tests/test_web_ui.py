@@ -43,18 +43,17 @@ def _named(updates) -> dict:
 def test_the_reset_leaves_nothing_of_the_last_session_visible():
     """Zurück zur Startseite: was eine Sitzung eingeblendet hatte, verschwindet.
 
-    Mikro, Vorlesen und Briefing sind dafür eingeschaltet — sonst prüfte der
+    Vorlesen und Briefing sind dafür eingeschaltet — sonst prüfte der
     Test nur, dass Ausgeblendetes ausgeblendet bleibt. Ersetzt acht Tests, die
     je ein Teilstück desselben Aufrufs prüften.
     """
     web_ui = _create_web_ui()
-    web_ui.features = replace(web_ui.features, stt=True, tts_read_aloud=True)
+    web_ui.features = replace(web_ui.features, tts_read_aloud=True)
     web_ui.chat.rss_cache = RssCache(feeds=[{"name": "q", "url": "u"}])
 
     out = _named(web_ui._reset_ui_updates())
 
     for key in (
-        "mic_audio",
         "briefing_btn",
         "read_aloud_btn",
         "tts_audio",
@@ -65,7 +64,6 @@ def test_the_reset_leaves_nothing_of_the_last_session_visible():
         "status_md",
     ):
         assert out[key]["visible"] is False, key
-    assert out["mic_audio"]["value"] is None
     assert out["tts_audio"]["value"] is None
     for key in ("sources_md", "ask_all_sources_md", "status_md"):
         assert out[key]["value"] == "", key
@@ -913,75 +911,23 @@ def test_persona_selected_updates_reads_current_model_from_cfg():
     assert "override:1" in _named(updates)["greeting_md"]["value"]
 
 
-# ---- Spracheingabe (STT MVP, #13) -------------------------------------------
+# ---- Optionale Bedienelemente beim Persona-Start -------------------------
 
 
-def test_stt_unavailable_by_default_config():
-    """SimpleNamespace-Config ohne stt-Sektion → Mikro aus, kein Crash."""
-
-    web_ui = _create_web_ui()
-
-    assert web_ui.features.stt is False
-    assert web_ui.stt_cfg == {}
-
-
-def test_on_mic_recorded_without_audio_is_noop():
-    web_ui = _create_web_ui()
-
-    input_update, mic_update = web_ui._on_mic_recorded(None, "bestehender Text")
-
-    assert "value" not in input_update
-    assert "value" not in mic_update
-
-
-def test_on_mic_recorded_appends_transcript_and_clears_mic():
-    web_ui = _create_web_ui()
-
-    with patch("yulyen_ai.ui.web_ui.transcribe_wav", return_value="Hallo Welt"):
-        input_update, mic_update = web_ui._on_mic_recorded("/tmp/x.wav", "Schon da")
-
-    assert input_update["value"] == "Schon da Hallo Welt"
-    assert mic_update["value"] is None
-
-
-def test_on_mic_recorded_error_warns_and_keeps_text():
-    web_ui = _create_web_ui()
-
-    with (
-        patch("yulyen_ai.ui.web_ui.transcribe_wav", side_effect=RuntimeError("kaputt")),
-        patch("yulyen_ai.ui.web_ui.gr.Warning") as mock_warning,
-    ):
-        input_update, mic_update = web_ui._on_mic_recorded("/tmp/x.wav", "Schon da")
-
-    mock_warning.assert_called_once()
-    assert "value" not in input_update
-    assert mic_update["value"] is None
-
-
-def test_on_mic_recorded_empty_transcript_is_noop_but_clears_mic():
-    web_ui = _create_web_ui()
-
-    with patch("yulyen_ai.ui.web_ui.transcribe_wav", return_value=""):
-        input_update, mic_update = web_ui._on_mic_recorded("/tmp/x.wav", "Schon da")
-
-    assert "value" not in input_update
-    assert mic_update["value"] is None
-
-
-def test_persona_selected_updates_shows_mic_only_when_stt_available():
+def test_persona_selected_updates_shows_read_aloud_only_when_available():
     persona = {"name": "Karl", "description": "Testpersona"}
 
     for available, expected in ((True, True), (False, False)):
         web_ui = _create_web_ui()
         web_ui.cfg.core = {"model_name": "m:1"}
         web_ui.cfg.ensemble = "test"
-        web_ui.features = replace(web_ui.features, stt=available)
+        web_ui.features = replace(web_ui.features, tts_read_aloud=available)
 
         updates = web_ui._persona_selected_updates(
             "karl", persona, "Hallo {persona_name} — {model_name}", "Tippe hier"
         )
 
-        assert _named(updates)["mic_audio"]["visible"] is expected
+        assert _named(updates)["read_aloud_btn"]["visible"] is expected
 
 
 # ---- Briefing (RSS MVP, #15) ------------------------------------------------
