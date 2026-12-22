@@ -200,12 +200,11 @@ def test_get_keyword_finder_handles_missing_spacy_model(monkeypatch):
     )
     monkeypatch.setattr("yulyen_ai.core.factory.Config", lambda: dummy_cfg)
 
-    try:
-        factory = AppFactory()
+    factory = AppFactory()
+    with pytest.raises(
+        ValueError, match="No spaCy model mapping for language='de', variant='large"
+    ):
         factory.get_keyword_finder()
-        assert False  # Fail if no Exception
-    except ValueError as ve:
-        assert "No spaCy model mapping for language='de', variant='large" in str(ve)
 
 
 skip_without_medium_model = pytest.mark.skipif(

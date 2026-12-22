@@ -41,7 +41,10 @@ src = ["."]
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "ISC"]
+# B (bugbear): fängt, was in Gradio-Closures still umfällt — Schleifenvariable
+# im Lambda, veränderliches Default-Argument. Beim Einschalten 3 Treffer, alle
+# in Tests.
+select = ["E", "F", "I", "UP", "ISC", "B"]
 ignore = ["E203", "E501"]
 
 [tool.ruff.lint.per-file-ignores]

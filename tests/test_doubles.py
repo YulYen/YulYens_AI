@@ -50,7 +50,7 @@ def test_the_streamer_double_only_answers_what_a_real_streamer_has():
     double = streamer_double()
 
     with pytest.raises(AttributeError):
-        double.recrod_conversation  # Dreher in 'record'
+        _ = double.recrod_conversation  # Dreher in 'record'
 
 
 # ---- Richtung 2: die laute --------------------------------------------------

@@ -9,6 +9,7 @@ kann.
 
 from __future__ import annotations
 
+import dataclasses
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -97,5 +98,5 @@ def test_the_answers_do_not_change_while_the_app_runs():
     """
     features = _detect(_cfg())
 
-    with pytest.raises(Exception):
+    with pytest.raises(dataclasses.FrozenInstanceError):
         features.tts_read_aloud = True  # type: ignore[misc]
