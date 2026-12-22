@@ -15,6 +15,7 @@ sollten.
 from types import SimpleNamespace
 
 import pytest
+
 from yulyen_ai.core.context_injection import (
     conversation_only,
     is_compressed,

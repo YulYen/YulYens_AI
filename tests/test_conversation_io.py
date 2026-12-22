@@ -1,6 +1,7 @@
 import json
 
 import pytest
+
 from yulyen_ai.ui.conversation_io_terminal import load_conversation, save_conversation
 
 META = {

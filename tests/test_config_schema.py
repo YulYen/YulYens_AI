@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
+
 from yulyen_ai.config.config_singleton import Config
 from yulyen_ai.config.schema import validate_config, validate_ensemble
 from yulyen_ai.core.system_checks import check_config_schema

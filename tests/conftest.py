@@ -3,8 +3,9 @@ from urllib.parse import urlparse
 
 import pytest
 import requests
-import yulyen_ai.storage.store as store_module
 from fastapi.testclient import TestClient
+
+import yulyen_ai.storage.store as store_module
 from yulyen_ai.api.app import app, set_provider
 from yulyen_ai.config.config_singleton import Config
 from yulyen_ai.core.factory import AppFactory

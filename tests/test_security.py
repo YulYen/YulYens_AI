@@ -1,4 +1,5 @@
 import pytest
+
 from yulyen_ai.config.config_singleton import Config
 from yulyen_ai.core.factory import AppFactory
 from yulyen_ai.security.tinyguard import BasicGuard, DisabledGuard, zeigefinger_message

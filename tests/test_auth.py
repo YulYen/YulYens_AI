@@ -9,6 +9,7 @@ import logging
 from types import SimpleNamespace
 
 import pytest
+
 from yulyen_ai.auth import (
     AuthConfigError,
     DisabledAuth,

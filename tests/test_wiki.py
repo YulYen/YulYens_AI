@@ -6,6 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 import requests
+
+from tests.util import has_spacy_model
 from yulyen_ai.config.config_singleton import Config
 from yulyen_ai.core.factory import AppFactory
 from yulyen_ai.launch import (
@@ -14,8 +16,6 @@ from yulyen_ai.launch import (
 )
 from yulyen_ai.wiki.lookup import lookup_wiki_snippet
 from yulyen_ai.wiki.spacy_keyword_finder import SpacyKeywordFinder
-
-from tests.util import has_spacy_model
 
 
 class _DummyKeywordFinder:

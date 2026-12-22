@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 import yaml
+
 from yulyen_ai.config import models, personas
 from yulyen_ai.config.config_singleton import Config
 from yulyen_ai.config.schema import validate_config, validate_ensemble

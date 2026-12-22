@@ -8,6 +8,7 @@ the feature: if the shape is wrong, Open WebUI and friends break.
 import json
 
 import pytest
+
 from yulyen_ai.api.openai_compat import RateLimiter, reset_rate_limiter, resolve_secret
 from yulyen_ai.config.config_singleton import Config
 from yulyen_ai.wiki.lookup import WikiLookup, WikiSnippet
@@ -382,9 +383,8 @@ def test_resolve_secret_reads_braced_env(monkeypatch):
 
 def _provider_with_fake_streamer(monkeypatch, captured):
     """Provider mit Dummy-Factory, der die an das Modell gehende History festhält."""
-    from yulyen_ai.api.provider import AiApiProvider
-
     from tests.doubles import factory_double, streamer_double
+    from yulyen_ai.api.provider import AiApiProvider
 
     def _stream(messages):
         captured.extend(dict(m) for m in messages)

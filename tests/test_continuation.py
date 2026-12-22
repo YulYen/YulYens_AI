@@ -16,6 +16,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+
 from yulyen_ai.config.texts import Texts
 from yulyen_ai.ui.continuation import (
     GUEST_APP,

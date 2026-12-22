@@ -18,6 +18,7 @@ from unittest.mock import patch
 
 import pytest
 from gradio.utils import get_function_params
+
 from yulyen_ai.config.config_singleton import Config
 from yulyen_ai.core.factory import AppFactory
 from yulyen_ai.ui import web_ui as web_ui_module

@@ -4,6 +4,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+
 from yulyen_ai.config.config_singleton import Config
 from yulyen_ai.config.texts import Texts
 

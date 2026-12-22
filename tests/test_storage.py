@@ -8,6 +8,7 @@ Objekte, Filtern nach Nutzer, und ein Schema, das sich weiterentwickeln lässt.
 import sqlite3
 
 import pytest
+
 from yulyen_ai.storage import NullStore, SqliteStore, build_store
 from yulyen_ai.storage.store import _MIGRATIONS
 

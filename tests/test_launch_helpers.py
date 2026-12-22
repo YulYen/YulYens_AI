@@ -3,6 +3,7 @@ import threading
 from types import SimpleNamespace
 
 import pytest
+
 from yulyen_ai.launch import (
     _email_adapter_enabled,
     _list_ensembles,

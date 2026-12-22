@@ -9,6 +9,7 @@ are stated honestly; the wiki line is dropped when no wiki source is active.
 from datetime import datetime
 
 import pytest
+
 import yulyen_ai.core.utils as u
 from yulyen_ai.config.config_singleton import Config
 

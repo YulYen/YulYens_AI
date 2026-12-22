@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
 from yulyen_ai.security.tinyguard import context_verdict
 
 HERE = Path(__file__).resolve().parent

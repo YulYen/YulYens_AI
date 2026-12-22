@@ -2,6 +2,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import pytest
+
 from yulyen_ai.core.context_injection import prompt_only, recorded_turns
 from yulyen_ai.core.context_summarizer import KarlSummarizationError
 from yulyen_ai.core.context_utils import (

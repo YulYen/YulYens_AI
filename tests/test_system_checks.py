@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 import requests
+
 import yulyen_ai.core.system_checks as sc
 from yulyen_ai.version import __version__
 

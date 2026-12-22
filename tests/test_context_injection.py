@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 
 import pytest
+
 from yulyen_ai.config.config_singleton import Config
 from yulyen_ai.core.context_injection import (
     INJECTED_KEY,

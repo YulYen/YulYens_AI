@@ -3,11 +3,10 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock
 
+from tests.doubles import factory_double, store_double, streamer_double
 from yulyen_ai.config.texts import Texts
 from yulyen_ai.ui.terminal_ui import TerminalUI
 from yulyen_ai.wiki.lookup import WikiLookup, WikiSnippet
-
-from tests.doubles import factory_double, store_double, streamer_double
 
 
 def _create_terminal_ui() -> TerminalUI:

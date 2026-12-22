@@ -9,9 +9,9 @@ question and measured in the lab (`python -m yulyen_lab probe`).
 """
 
 import pytest
-from yulyen_ai.security.tinyguard import BasicGuard
 
 from tests.guard_corpus import CorpusError, evaluate_guard_case, load_guard_corpus
+from yulyen_ai.security.tinyguard import BasicGuard
 
 CUSTOM_TEXTS = {
     "security_mask_text": "[mask]",

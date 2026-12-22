@@ -6,6 +6,7 @@ Deshalb fragen die Tests ihn jetzt direkt.
 """
 
 import pytest
+
 from yulyen_ai.api.provider import UnknownPersonaError
 from yulyen_ai.config.config_singleton import Config
 from yulyen_ai.config.personas import get_all_persona_names

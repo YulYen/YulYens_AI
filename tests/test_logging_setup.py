@@ -1,6 +1,7 @@
 import logging
 
 import pytest
+
 from yulyen_ai.config.logging_setup import init_logging
 
 

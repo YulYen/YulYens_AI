@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import anyio
 import pytest
+
 from yulyen_ai.config.config_singleton import Config
 from yulyen_ai.core.factory import AppFactory
 from yulyen_ai.mcp_adapter.server import (

@@ -12,14 +12,14 @@ from pathlib import Path
 
 import pytest
 import yaml
+
+from tests.doubles import store_double
 from yulyen_ai.config import personas
 from yulyen_ai.config.config_singleton import Config
 from yulyen_ai.config.schema import validate_ensemble
 from yulyen_ai.core import system_checks
 from yulyen_ai.core.factory import AppFactory
 from yulyen_ai.ui.persona_chooser import prompt_persona_choice
-
-from tests.doubles import store_double
 
 DEFAULT = "ministral-3:14b"
 SOLO = "qwen3:15b"

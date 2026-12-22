@@ -3,6 +3,7 @@
 from typing import Any
 
 import pytest
+
 from yulyen_ai.config.config_singleton import Config
 from yulyen_ai.core.factory import AppFactory
 

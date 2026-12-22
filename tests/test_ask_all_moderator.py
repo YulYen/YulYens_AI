@@ -5,6 +5,8 @@ from __future__ import annotations
 import threading
 
 import pytest
+
+from tests.doubles import streamer_double
 from yulyen_ai.config.config_singleton import Config
 from yulyen_ai.config.personas import quietest_persona_name
 from yulyen_ai.core.ask_all_moderator import (
@@ -17,8 +19,6 @@ from yulyen_ai.core.ask_all_moderator import (
 )
 from yulyen_ai.core.dummy_llm_core import DummyLLMCore
 from yulyen_ai.core.streaming_provider import YulYenStreamingProvider
-
-from tests.doubles import streamer_double
 
 
 class _RecordingFactory:

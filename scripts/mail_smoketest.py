@@ -12,6 +12,7 @@ from __future__ import annotations
 import smtplib
 
 import yaml
+
 from yulyen_ai.email_adapter.service import EmailAdapterConfig, open_imap
 from yulyen_ai.paths import PROJECT_ROOT
 

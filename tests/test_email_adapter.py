@@ -1,6 +1,7 @@
 from email.message import EmailMessage
 
 import pytest
+
 from yulyen_ai.email_adapter.service import EmailAdapterConfig, EmailAdapterService
 
 

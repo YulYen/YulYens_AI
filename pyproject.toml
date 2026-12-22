@@ -32,12 +32,10 @@ line-length = 88
 target-version = ["py312"]
 
 [tool.ruff]
-# Nur `.`: ruff findet `yulyen_ai` unter `src/` nicht und sortiert es deshalb
-# wie ein Fremdpaket ein — so liegen die Importblöcke im ganzen Repo.
-# `src = ["src", "."]` wäre die ehrlichere Klassifizierung (es ist unser
-# Code), sortiert aber jede Datei um; das gehört in einen eigenen Commit, nicht
-# zwischen inhaltliche Änderungen.
-src = ["."]
+# `src` zuerst, damit ruff `yulyen_ai` als eigenen Code erkennt und in einen
+# eigenen Importblock nach den Fremdpaketen sortiert. Bis 2026-12-22 stand hier
+# nur `.`; die Umsortierung kam als eigener Commit ohne Inhalt.
+src = ["src", "."]
 target-version = "py312"
 
 [tool.ruff.lint]

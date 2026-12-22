@@ -1,9 +1,8 @@
 from unittest.mock import Mock
 
+from tests.doubles import factory_double, streamer_double
 from yulyen_ai.ui import self_talk
 from yulyen_ai.ui.self_talk import SelfTalkRunner, is_end_of_self_talk
-
-from tests.doubles import factory_double, streamer_double
 
 
 def test_is_end_of_self_talk_recognizes_tokens():

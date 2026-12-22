@@ -14,6 +14,8 @@ from unittest.mock import Mock, patch
 import gradio as gr
 import pytest
 import requests
+
+from tests.doubles import factory_double, store_double, streamer_double
 from yulyen_ai.auth import build_auth_provider
 from yulyen_ai.config.texts import Texts
 from yulyen_ai.core.context_injection import is_injected, prompt_only
@@ -27,8 +29,6 @@ from yulyen_ai.ui.webui_layout import (
     STREAM_OUTPUT_KEYS,
 )
 from yulyen_ai.wiki.lookup import WikiLookup, WikiSnippet
-
-from tests.doubles import factory_double, store_double, streamer_double
 
 
 def _named(updates) -> dict:

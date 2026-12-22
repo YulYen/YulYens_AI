@@ -4,11 +4,11 @@ from datetime import datetime
 from typing import Any
 
 import pytest
+
+from tests.doubles import permissive_guard_double
 from yulyen_ai.core.dummy_llm_core import DummyLLMCore
 from yulyen_ai.core.streaming_provider import YulYenStreamingProvider, _StreamModerator
 from yulyen_ai.security.tinyguard import BasicGuard
-
-from tests.doubles import permissive_guard_double
 
 
 class FakeTokenCore:

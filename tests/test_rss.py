@@ -9,6 +9,8 @@ from datetime import datetime
 
 import pytest
 import requests
+
+from tests.doubles import permissive_guard_double
 from yulyen_ai.config.config_singleton import Config
 from yulyen_ai.core.context_injection import is_injected
 from yulyen_ai.rss.feeds import (
@@ -18,8 +20,6 @@ from yulyen_ai.rss.feeds import (
     build_rss_cache,
     inject_rss_context,
 )
-
-from tests.doubles import permissive_guard_double
 
 RSS_SAMPLE = """<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">

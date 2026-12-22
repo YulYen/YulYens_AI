@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 import pytest
+
 from yulyen_ai.wiki import kiwix_autostart
 
 
