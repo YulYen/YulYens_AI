@@ -76,34 +76,7 @@ def main():
         sys.exit(_list_ensembles())
 
     config_path = os.path.abspath(args.config or "config.yaml")
-
-    try:
-        cfg = Config(path=config_path)  # load once
-    except OSError as exc:
-        config_location = os.path.abspath(
-            getattr(exc, "filename", config_path) or config_path
-        )
-        details = exc.strerror or str(exc)
-        print(
-            (
-                "[Yul Yens AI] Critical error: Configuration file "
-                f"'{config_location}' could not be loaded ({details}). "
-                "Please check the path and access permissions."
-            ),
-            file=sys.stderr,
-        )
-        sys.exit(2)
-    except YAMLError as exc:
-        config_location = os.path.abspath(config_path)
-        print(
-            (
-                "[Yul Yens AI] Critical error: Configuration file "
-                f"'{config_location}' contains invalid YAML ({exc}). "
-                "Please fix the file."
-            ),
-            file=sys.stderr,
-        )
-        sys.exit(3)
+    cfg = _load_config_for_cli(config_path)  # load once
 
     # -e wins; an `ensemble:` key in config.yaml is the documented fallback.
     cfg.ensemble = args.ensemble or getattr(cfg, "ensemble", None)
@@ -223,22 +196,29 @@ def _exit_for_unusable_auth(exc: Exception) -> NoReturn:
 
 
 def _load_config_for_cli(config_path: str | None) -> "Config":
-    """Load the config for one-shot CLI commands, printing friendly errors."""
+    """Load the config once, or exit with a readable message (2: I/O, 3: YAML).
+
+    The one way in for the app start and `--doctor`, so the message and the
+    exit code cannot drift apart between them.
+    """
     resolved = os.path.abspath(config_path or "config.yaml")
     try:
         return Config(path=resolved)
     except OSError as exc:
+        # Name the file that actually failed — not necessarily config.yaml.
+        location = os.path.abspath(getattr(exc, "filename", None) or resolved)
         details = exc.strerror or str(exc)
         print(
-            f"[Yul Yens AI] Critical error: Configuration file '{resolved}' "
-            f"could not be loaded ({details}).",
+            f"[Yul Yens AI] Critical error: Configuration file '{location}' "
+            f"could not be loaded ({details}). "
+            "Please check the path and access permissions.",
             file=sys.stderr,
         )
         sys.exit(2)
     except YAMLError as exc:
         print(
             f"[Yul Yens AI] Critical error: Configuration file '{resolved}' "
-            f"contains invalid YAML ({exc}).",
+            f"contains invalid YAML ({exc}). Please fix the file.",
             file=sys.stderr,
         )
         sys.exit(3)
