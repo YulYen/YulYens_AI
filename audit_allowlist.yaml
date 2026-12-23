@@ -40,6 +40,22 @@
 # („die App nimmt keine Bilder entgegen") gilt weiter, wird aber nicht mehr
 # gebraucht — wer ein Bild-Upload einbaut, hat hier keinen Freibrief mehr.
 #
-# Stand: 2026-11-14, Gradio 6.32, Audit unter Python 3.12.
+# **2026-12-23: ein Eintrag.** Neu gemeldet waren vier orjson-Befunde und einer
+# für pillow, wieder ohne Codeänderung. orjson hat upstream keine behobene
+# Fassung, ist aber mit Gradio 6.34 aus dem Baum (dort `meteorjson`). Für
+# pillow gibt es noch keine: 13.0.0 ist die neueste, 13.1.0 soll es beheben.
+#
+# Stand: 2026-12-23, Gradio 6.34, Audit unter Python 3.12.
 
-groups: []
+groups:
+  - package: pillow
+    # Auflösung: sobald pillow 13.1.0 erschienen ist, die Untergrenze in
+    # requirements.txt auf >=13.1.0 heben und diesen Eintrag entfernen.
+    reason: >-
+      Absturz (kein Codeausführen) bei Division oder Modulo durch -1 in
+      PIL.ImageMath auf einem präparierten Bild. ImageMath ruft weder unser
+      Code noch eine installierte Abhängigkeit auf, und die App nimmt keine
+      Bilder entgegen. Es gibt noch keine behobene Fassung (13.0.0 ist die
+      neueste); 13.1.0 löst den Eintrag auf.
+    ids:
+      - CVE-2026-137940
