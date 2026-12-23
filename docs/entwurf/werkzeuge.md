@@ -181,6 +181,16 @@ falsch. Vor jedem neuen Eintrag in eine bestehende Gruppe also:
 Die Untergrenze `pillow>=13.0.0` steht seitdem selbst in `requirements.txt`,
 weil `pip install -r` ein vorhandenes 12.x sonst nicht hebt.
 
+**„Keine behobene Fassung" gilt für das Paket, nicht für den Baum
+(2026-12-23).** Für vier Befunde in `orjson` 3.13.0 gab es upstream keinen Fix,
+ein Allowlist-Eintrag lag nahe. Gradio hatte die Abhängigkeit aber schon in
+6.33.1 gegen `meteorjson` getauscht, einen API-gleichen Fork von Trail of Bits.
+Also auch nachsehen, ob das *ziehende* Paket inzwischen ausgewichen ist. Zwei
+Dinge bleiben daran hängen: der Fork ist ausdrücklich vorläufig und wird nur
+**bis 2027-05-31** gepflegt, danach muss Gradio weitergezogen sein. Und
+`pip install -r` entfernt ein verwaistes `orjson` aus einem bestehenden venv
+nicht, das macht erst `pip uninstall orjson`.
+
 #### ⚠️ Zweite Fassung derselben Falle: ein Werkzeug als Laufzeit-Abhängigkeit
 `gradio` führt **`ruff` als eigene Abhängigkeit** und fordert `>=0.9.3`. Der Pin
 `ruff==0.4.10` war damit unerfüllbar — und `pip install` sagt das nicht
