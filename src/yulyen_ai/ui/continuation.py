@@ -1,22 +1,11 @@
 """Darf dieses gespeicherte Gespräch als Ensemble-Persona fortgesetzt werden?
 
-**Warum als eigenes Modul.** Es gibt *drei* Wege, ein gespeichertes Gespräch
-wieder aufzunehmen, und alle drei lesen dasselbe Format:
-
-1. Verlauf → Öffnen (WebUI, aus der Ablage)
-2. „Konversation hochladen" (WebUI, JSON-Datei)
-3. Startmenü → Laden bzw. der Ladepfad im Terminal (`conversation_io_terminal`)
-
-#55 hat die Regel zweimal gebaut und damit Weg 2 offen gelassen; die Korrektur
-zog die Prüfung auf Primitiven zusammen, blieb aber in `web_ui.py` liegen — und
-übersah damit Weg 3. Das Terminal prüfte lediglich, ob der Personenname im
-Ensemble vorkommt, und setzte ein Gast-Gespräch stillschweigend als die echte
-Persona fort.
-
-Die Regel gehört deshalb dorthin, wo alle drei sie sehen, statt an eine der
-Oberflächen. Bewusst auf Primitiven (`str`, `dict`) statt auf
-`ConversationRef`: Weg 2 und 3 haben nur die Metadaten aus einer JSON-Datei,
-kein Store-Objekt.
+Gebraucht wird die Regel dort, wo ein gespeichertes Gespräch wieder zum Chat
+wird: Verlauf → Öffnen. Wer einen zweiten solchen Weg baut, fragt hier und
+prüft nicht selbst — als es drei gab (Verlauf, JSON-Upload, Laden im Terminal;
+die letzten beiden sind mit 4.0 gestrichen), wurde die Regel zweimal gebaut und
+der dritte Weg übersehen (#55). Deshalb auf Primitiven (`str`, `dict`) statt
+auf `ConversationRef`.
 """
 
 from __future__ import annotations
@@ -50,14 +39,3 @@ def continuable_persona(
     if not persona or persona.get("name") != persona_name:
         return None
     return persona
-
-
-def persona_info_from_names(names: list[str]) -> dict[str, dict[str, Any]]:
-    """Baut die Nachschlagetabelle für Oberflächen, die nur Namen haben.
-
-    Die WebUI hält ohnehin ein ``persona_info`` mit Beschreibungen und Bildern;
-    das Terminal kennt nur ``get_all_persona_names()``. Damit beide dieselbe
-    Prüfung aufrufen können, kommt hier die minimale Form heraus — inklusive
-    des exakten Namens, an dem der Gast-Fall hängt.
-    """
-    return {name.lower(): {"name": name} for name in names}

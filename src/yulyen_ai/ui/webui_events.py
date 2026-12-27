@@ -43,11 +43,7 @@ def bind_events(
     input_box = components["input_box"]
     send_btn = components["send_btn"]
     new_chat_btn = components["new_chat_btn"]
-    download_btn = components["download_btn"]
-    download_file = components["download_file"]
-    save_status = components["save_status"]
     history_state = components["history_state"]
-    meta_state = components["meta_state"]
     ask_all_results = components["ask_all_results"]
     ask_all_question = components["ask_all_question"]
     ask_all_submit = components["ask_all_submit"]
@@ -61,8 +57,6 @@ def bind_events(
     self_talk_persona_b = components["self_talk_persona_b"]
     self_talk_prompt = components["self_talk_prompt"]
     self_talk_start_btn = components["self_talk_start_btn"]
-    load_input = components["load_input"]
-    load_status = components["load_status"]
     model_dropdown = components["model_dropdown"]
     model_status = components["model_status"]
     briefing_btn = components["briefing_btn"]
@@ -101,19 +95,6 @@ def bind_events(
             outputs=persona_outputs,
             queue=False,
         )
-
-    load_input.upload(
-        fn=partial(
-            ui._on_load_conversation,
-            persona_info=persona_info,
-            input_placeholder=input_placeholder,
-        ),
-        # user_state wie bei jedem Verlauf-Handler: das hochgeladene Gespräch
-        # gehört dem, der es hochlädt, nicht dem Namen in der Datei.
-        inputs=[session_state, load_input, user_state],
-        outputs=persona_outputs,
-        queue=False,
-    )
 
     # Profi-Option: .change feuert nur bei Nutzer-Interaktion, nicht beim
     # Initialwert; bewusst außerhalb der PERSONA_OUTPUT_KEYS gehalten.
@@ -162,13 +143,6 @@ def bind_events(
         inputs=[session_state, chatbot, history_state],
         outputs=stream_outputs,
         queue=True,
-    )
-
-    download_btn.click(
-        fn=ui._on_download_conversation,
-        inputs=[session_state, history_state, meta_state],
-        outputs=[download_file, save_status],
-        queue=False,
     )
 
     briefing_evt = briefing_btn.click(
@@ -303,8 +277,6 @@ def bind_events(
             input_box,
             send_btn,
             new_chat_btn,
-            meta_state,
-            load_status,
         ],
         queue=False,
     ).then(

@@ -576,8 +576,8 @@ class YulYenStreamingProvider:
                     # rohe Token. Sonst steht im Store (und im JSONL-Mitschnitt)
                     # die unmaskierte Fassung, während der Bildschirm maskiert
                     # ist: die Maskierung wäre dann Bildschirmschoner statt
-                    # Datenschutz, und über Verlauf, Markdown-Export und
-                    # JSON-Download käme sie vollständig wieder heraus.
+                    # Datenschutz, und über Verlauf und Markdown-Export
+                    # käme sie vollständig wieder heraus.
                     for out in moderator.feed(token):
                         full_reply_parts.append(out)
                         yield out

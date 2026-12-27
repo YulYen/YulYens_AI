@@ -230,7 +230,7 @@ def test_gradio_hands_every_browser_session_its_own_context(wired):
     a = holder["sitzung-a"][state_id]
     b = holder["sitzung-b"][state_id]
     a.bot = "LEAH"
-    a.tmp_files["download"] = "/tmp/a.json"
+    a.tmp_files["export"] = "/tmp/a.md"
 
     assert a is not b
     assert b.bot is None
@@ -464,3 +464,46 @@ def test_the_load_script_is_a_plain_block_and_the_toggle_a_function(wired):
 
     toggle = _theme_events(wired)[0].js.strip()
     assert toggle.startswith("() =>"), "der Klick-Handler braucht die Funktionsform"
+
+
+# ---- Die Startseite (#68) ---------------------------------------------------
+
+
+def _ancestors(block):
+    while (block := block.parent) is not None:
+        yield block
+
+
+def test_the_start_page_shows_personas_first_and_tucks_the_rest_away(wired):
+    """Gast und Modellwahl liegen zugeklappt, die Personas nicht.
+
+    Sonst wächst die Startseite mit jeder neuen Funktion wieder zu.
+    """
+    import gradio as gr
+
+    def closed(name_or_btn):
+        block = (
+            wired.components[name_or_btn]
+            if isinstance(name_or_btn, str)
+            else name_or_btn
+        )
+        return any(
+            isinstance(parent, gr.Accordion) and not parent.open
+            for parent in _ancestors(block)
+        )
+
+    assert closed("guest_card_btn") and closed("model_dropdown")
+    assert not closed("self_talk_card_btn") and not closed("ask_all_card_btn")
+    assert not any(closed(btn) for _key, btn in wired.components["persona_buttons"])
+
+
+def test_the_accent_colour_lives_in_the_theme_only():
+    """Eine Farbe im CSS wäre eine zweite Stelle, die beim Umfärben stehen bleibt."""
+    import re
+
+    from yulyen_ai.ui.webui_style import PAGE_CSS
+
+    # Neutrale Rückfallwerte (`var(--…, #fff)`) sind keine Akzentfarbe.
+    without_fallbacks = re.sub(r"var\([^)]*\)", "", PAGE_CSS)
+    without_comments = re.sub(r"/\*.*?\*/", "", without_fallbacks, flags=re.S)
+    assert not re.findall(r"#[0-9a-fA-F]{3,6}\b", without_comments)

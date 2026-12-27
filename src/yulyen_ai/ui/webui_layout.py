@@ -3,6 +3,7 @@ import json
 import gradio as gr
 
 from yulyen_ai.ui.session import SessionContext
+from yulyen_ai.ui.webui_style import PAGE_CSS
 
 # Theme-Umschalter (#69). Der Wechsel läuft **vollständig im Browser** — genau
 # das ist der Fix: die Vorgängerfassung waren zwei `<a href="?__theme=…">`, also
@@ -157,6 +158,19 @@ def card_icon_html(name: str) -> str:
     )
 
 
+def _compact_card(icon: str, title: str, description: str, label: str) -> gr.Button:
+    """Eine flache Karte der Startseite: Icon, Text, Knopf in einer Zeile.
+
+    Gibt den Knopf zurück — er ist das Einzige, was jemand verdrahtet.
+    """
+    with gr.Group(elem_classes=["persona-card", "compact-card"]):
+        gr.HTML(card_icon_html(icon))
+        gr.Markdown(
+            f"<div class='name'>{title}</div><div class='desc'>{description}</div>"
+        )
+        return gr.Button(label, variant="secondary")
+
+
 # Single source of truth for the order of the "switch view" output components.
 # Every handler bound to these outputs builds a dict keyed by these names and
 # resolves it via as_persona_outputs() — never by positional index.
@@ -171,18 +185,13 @@ PERSONA_OUTPUT_KEYS = (
     "input_box",
     "send_btn",
     "new_chat_btn",
-    "download_btn",
-    "download_file",
-    "save_status",
     "history_state",
-    "meta_state",
     "ask_all_group",
     "ask_all_results",
     "ask_all_question",
     "ask_all_submit",
     "ask_all_new_chat",
     "ask_all_status",
-    "load_status",
     "self_talk_group",
     "self_talk_status",
     "self_talk_persona_a",
@@ -268,6 +277,7 @@ def build_ui(
     send_button_label,
     ask_all_button_label,
     ask_all_title,
+    ask_all_description,
     ask_all_input_placeholder,
     ask_all_moderator_label,
     self_talk_button_label,
@@ -278,8 +288,6 @@ def build_ui(
     self_talk_prompt_label,
     self_talk_start_label,
     self_talk_prompt_placeholder,
-    load_label,
-    save_button_label,
     advanced_label,
     model_dropdown_label,
     model_hint,
@@ -309,7 +317,6 @@ def build_ui(
     history_export_label,
     history_delete_label,
     history_confirm_label,
-    file_exchange_enabled,
     history_enabled,
 ):
     # Kein `js=` mehr am Blocks-Konstruktor: Gradio 6 hat die Parameter nach
@@ -325,112 +332,7 @@ def build_ui(
     with gr.Blocks(analytics_enabled=False) as demo:
         selected_persona_state = gr.Textbox(value="", visible=False)
 
-        gr.HTML("""
-                <style>
-                .persona-row { gap:24px; }
-                .persona-card {
-                    border:1px solid var(--border-color-primary, #e3e7ed);
-                    border-radius:10px;
-                    padding:12px;
-                    text-align:center;
-                    height:100%;
-                }
-                /* Gradio-Group wickelt Inhalte in .styler; dort das Flex-Layout setzen,
-                   damit die Buttons aller Karten unten bündig abschließen. */
-                .persona-card > .styler {
-                    display:flex;
-                    flex-direction:column;
-                    height:100%;
-                }
-                .persona-card > .styler > button { margin-top:auto; }
-                /* !important: Gradios komponenten-eigene img-Styles sind spezifischer */
-                .persona-card img {
-                    max-width: 100%;
-                    height: 150px !important;
-                    object-fit: contain;
-                    display:inline-block;
-                }
-                /* Icons der Funktionskarten (#70): dieselbe Höhe wie die
-                   Porträts der Persona-Karten, sonst schließen die Buttons
-                   nicht mehr bündig ab. `currentColor` nimmt das Theme mit. */
-                .card-icon {
-                    height: 150px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                }
-                .card-icon svg {
-                    height: 96px;
-                    width: 96px;
-                    color: var(--body-text-color, currentColor);
-                    opacity: 0.75;
-                }
-                .persona-card:hover .card-icon svg { opacity: 1; }
-                /* In der Ask-All-Leiste steht das Icon neben Porträts — dort
-                   ist die Kartenhöhe nicht der Maßstab. */
-                .ask-all-strip .card-icon { height: auto; }
-                .ask-all-strip .card-icon svg { height: 72px; width: 72px; }
-                .persona-card .name { font-weight:600; margin:6px 0 4px; font-size:1.1rem; }
-                .persona-card .desc { font-size:0.9rem; margin-bottom:8px; }
-                /* Solo-Modell (#85): nur sichtbar, wenn es vom Default abweicht */
-                .persona-card .solo-model {
-                    font-size:0.8rem;
-                    font-family: var(--font-mono, monospace);
-                    opacity:0.8;
-                    margin-bottom:4px;
-                }
-                .chat-input-row { align-items: stretch; gap:12px; }
-                .new-chat-btn button { margin-top: 12px; }
-                .ask-all-btn button { height: 100%; font-size: 1rem; padding: 14px 18px; }
-                .ask-all-strip { justify-content: center; align-items: center; gap: 12px; }
-                .ask-all-strip img { max-width: 250px; max-height: 160px; object-fit: contain; }
-                .persona-header-row { justify-content: space-between; align-items: center; }
-                /* Chat-Header: Abstand zwischen Bild und Text, Text vertikal mittig.
-                   !important nötig, weil Gradios Row-Styles (gap:1px) sonst gewinnen. */
-                .focus-row { gap:16px !important; }
-                .focus-row > div { justify-content: center; }
-                /* Ask-All-Ergebnisse: Abschnitt pro Persona, dezent gerahmt */
-                .ask-all-results {
-                    border: 1px solid var(--border-color-primary, #e3e7ed);
-                    border-radius: 10px;
-                    padding: 4px 16px 12px;
-                    background: var(--background-fill-primary, #fff);
-                }
-                .ask-all-results h3 { margin: 14px 0 6px; }
-                /* Profi-Option (Modell-Wechsel): bewusst dezent gehalten */
-                .advanced-accordion { margin-top: 8px; }
-                .advanced-hint { font-size: 0.85rem; opacity: 0.7; }
-                /* Vorlesen-Player (TTS): schmal, ohne Beschriftung */
-                .tts-audio { max-height: 80px; }
-                /* Quellen (#32): der injizierte Text kann lang sein — scrollen
-                   lassen, statt den Chat nach unten zu schieben. */
-                .wiki-sources .wiki-sources-body { max-height: 420px; overflow-y: auto; }
-                .wiki-sources blockquote {
-                    font-size: 0.9rem;
-                    white-space: pre-wrap;
-                    opacity: 0.85;
-                }
-                /* Statuszeile (#36): Kennzahlen, keine Ansage — klein und leise */
-                .chat-status {
-                    font-size: 0.8rem;
-                    opacity: 0.7;
-                    font-family: var(--font-mono, monospace);
-                }
-                /* Theme-Umschalter (#36/#69): dezent oben rechts, stört den Kopf
-                   nicht. Ein Knopf statt zweier Links — er zeigt an, wohin es
-                   geht, statt beide Zustände gleichzeitig anzubieten. */
-                .theme-switch { justify-content: flex-end; }
-                .theme-switch button {
-                    flex: 0 0 auto;
-                    width: auto;
-                    min-width: 0;
-                    font-size: 0.85rem;
-                    padding: 4px 12px;
-                    opacity: 0.75;
-                }
-                .theme-switch button:hover { opacity: 1; }
-                </style>
-            """)
+        gr.HTML(f"<style>{PAGE_CSS}</style>")
         # Theme-Umschalter (#69). Der Startwert ist eine Annahme — der Server
         # weiß nicht, was der Browser gerade anzeigt; `theme_restore_js` setzt
         # die Beschriftung beim Laden gerade.
@@ -454,15 +356,16 @@ def build_ui(
         )
         gr.Markdown(f"# {project_title}")
 
-        with gr.Group(visible=True) as grid_group:
-            # Zwei Bereiche (#85), und jede Ensemble-Persona steht in beiden:
-            # **Solo** ist das Gespräch zu zweit — mit dem eigenen Modell der
-            # Persona, falls eins konfiguriert ist —, das **Orchester** lässt
-            # alle zusammenspielen, immer auf dem gemeinsamen Modell. Ohne
-            # eigene Modelle ist das nur eine aufgeräumte Startseite.
-            with gr.Row(elem_classes="persona-header-row", equal_height=True):
-                gr.Markdown(f"## {solo_title}\n{choose_persona_txt}")
-            with gr.Row(elem_classes="persona-row", equal_height=True):
+        with gr.Group(visible=True, elem_classes="start-page") as grid_group:
+            # Die Startseite beantwortet **eine** Frage: mit wem willst du
+            # reden? (#68) Deshalb sind nur die Personas große Karten, das
+            # Orchester liegt als flache Zeile darunter, und was man beim ersten
+            # Besuch nicht braucht (Gast, Modellwahl), steht zugeklappt unten.
+            #
+            # Solo und Orchester (#85): solo spielt eine Persona ggf. mit ihrem
+            # eigenen Modell, im Orchester alle auf dem gemeinsamen.
+            gr.Markdown(f"## {solo_title}\n{choose_persona_txt}")
+            with gr.Row(elem_classes=["card-row", "solo-row"], equal_height=True):
                 persona_buttons = []
                 for key, p in persona_info.items():
                     with gr.Column(scale=1, min_width=170):
@@ -494,79 +397,49 @@ def build_ui(
                             )
                             persona_buttons.append((key, btn))
 
-                # Der Gast ist ein Gespräch zu zweit, also Solo — auf dem
-                # gemeinsamen Modell, ein eigenes bekommt er nicht.
-                with gr.Column(scale=1, min_width=170):
-                    with gr.Group(elem_classes="persona-card"):
-                        gr.HTML(card_icon_html("guest"))
-                        gr.Markdown(
-                            f"<div class='name'>{guest_title}</div>"
-                            f"<div class='desc'>{guest_description}</div>"
-                        )
-                        guest_card_btn = gr.Button(
-                            guest_card_label, variant="secondary"
-                        )
+            orchestra_md = gr.Markdown(f"## {orchestra_title}\n{orchestra_hint}")
+            with gr.Row(elem_classes="card-row", equal_height=True):
+                with gr.Column(scale=1, min_width=280):
+                    self_talk_card_btn = _compact_card(
+                        "self_talk",
+                        self_talk_title,
+                        self_talk_description,
+                        self_talk_button_label,
+                    )
 
-            with gr.Row(elem_classes="persona-header-row", equal_height=True):
-                orchestra_md = gr.Markdown(f"## {orchestra_title}\n{orchestra_hint}")
-            with gr.Row(elem_classes="persona-row", equal_height=True):
-                with gr.Column(scale=1, min_width=170):
-                    with gr.Group(elem_classes="persona-card"):
-                        gr.HTML(card_icon_html("self_talk"))
-                        gr.Markdown(
-                            f"<div class='name'>{self_talk_title}</div>"
-                            f"<div class='desc'>{self_talk_description}</div>"
-                        )
-                        self_talk_card_btn = gr.Button(
-                            self_talk_button_label, variant="secondary"
-                        )
-
+                ask_all_card_btn = None
                 if broadcast_enabled:
-                    with gr.Column(scale=1, min_width=170):
-                        with gr.Group(elem_classes="persona-card"):
-                            gr.HTML(card_icon_html("ask_all"))
-                            gr.Markdown(
-                                f"<div class='name'>{ask_all_title}</div>"
-                                f"<div class='desc'>{ask_all_input_placeholder}</div>"
-                            )
-                            ask_all_card_btn = gr.Button(
-                                ask_all_button_label, variant="primary"
-                            )
-                else:
-                    ask_all_card_btn = None
+                    with gr.Column(scale=1, min_width=280):
+                        ask_all_card_btn = _compact_card(
+                            "ask_all",
+                            ask_all_title,
+                            ask_all_description,
+                            ask_all_button_label,
+                        )
 
                 # Der Verlauf hält beides, Solo- und Orchester-Gespräche; er
                 # steht beim Orchester, damit die Reihe nicht allein bleibt.
                 # Ohne Ablage keine Verlauf-Karte (#72) — sie könnte sich nie
                 # füllen.
+                history_card_btn = None
                 if history_enabled:
-                    with gr.Column(scale=1, min_width=170):
-                        with gr.Group(elem_classes="persona-card"):
-                            gr.HTML(card_icon_html("history"))
-                            gr.Markdown(
-                                f"<div class='name'>{history_title}</div>"
-                                f"<div class='desc'>{history_description}</div>"
-                            )
-                            history_card_btn = gr.Button(
-                                history_card_label, variant="secondary"
-                            )
-                else:
-                    history_card_btn = None
+                    with gr.Column(scale=1, min_width=280):
+                        history_card_btn = _compact_card(
+                            "history",
+                            history_title,
+                            history_description,
+                            history_card_label,
+                        )
 
-            with gr.Row(visible=file_exchange_enabled):
-                with gr.Column(scale=2, min_width=300):
-                    load_input = gr.File(
-                        label=load_label,
-                        file_types=[".json"],
-                        type="filepath",
-                    )
-                with gr.Column(scale=3, min_width=300):
-                    load_status = gr.Markdown("", visible=False)
-
-            # Profi-Option, zugeklappt: Modell nur für diese Sitzung wechseln.
             with gr.Accordion(
                 advanced_label, open=False, elem_classes="advanced-accordion"
             ):
+                # Der Gast ist ein Gespräch zu zweit, spielt aber auf dem
+                # gemeinsamen Modell — ein eigenes bekommt er nicht.
+                guest_card_btn = _compact_card(
+                    "guest", guest_title, guest_description, guest_card_label
+                )
+                # Profi-Option: Modell nur für diese Sitzung wechseln.
                 model_dropdown = gr.Dropdown(
                     choices=model_choices,
                     value=model_value,
@@ -605,11 +478,6 @@ def build_ui(
         # Statuszeile (#36): Kontext-Füllstand und Tempo der letzten Antwort.
         status_md = gr.Markdown("", visible=False, elem_classes="chat-status")
         with gr.Row():
-            download_btn = gr.Button(
-                save_button_label,
-                variant="secondary",
-                visible=False,
-            )
             briefing_btn = gr.Button(
                 briefing_label,
                 variant="secondary",
@@ -627,8 +495,6 @@ def build_ui(
                 variant="secondary",
                 visible=False,
             )
-            download_file = gr.File(visible=False)
-        save_status = gr.Markdown("", visible=False)
         tts_audio = gr.Audio(
             visible=False,
             autoplay=True,
@@ -789,7 +655,6 @@ def build_ui(
             ) as ask_all_sources_accordion:
                 ask_all_sources_md = gr.Markdown("", elem_classes="wiki-sources-body")
         history_state = gr.State([])
-        meta_state = gr.State({})
         # Identität der Browser-Sitzung, beim Laden gefüllt (#53).
         user_state = gr.State("")
         # Laufendes Gespräch in der Ablage (#54) — überlebt einen
@@ -813,12 +678,8 @@ def build_ui(
         "input_box": input_box,
         "send_btn": send_btn,
         "new_chat_btn": new_chat_btn,
-        "download_btn": download_btn,
-        "download_file": download_file,
-        "save_status": save_status,
         "persona_buttons": persona_buttons,
         "history_state": history_state,
-        "meta_state": meta_state,
         "user_state": user_state,
         "conversation_state": conversation_state,
         "session_state": session_state,
@@ -855,8 +716,6 @@ def build_ui(
         "self_talk_persona_b": self_talk_persona_b,
         "self_talk_prompt": self_talk_prompt,
         "self_talk_start_btn": self_talk_start_btn,
-        "load_input": load_input,
-        "load_status": load_status,
         "model_dropdown": model_dropdown,
         "model_status": model_status,
         "orchestra_md": orchestra_md,

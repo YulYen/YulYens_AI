@@ -356,7 +356,7 @@ class SqliteStore:
         steht jetzt als ``user`` im Prompt (er soll keine Systemautorität
         haben), sähe hier also aus wie eine Frage des Nutzers. Ohne
         ``recorded_turns`` landete ab diesem Umbau jeder abgerufene Artikel in der
-        Ablage — und über Verlauf, Markdown-Export und JSON-Download wieder
+        Ablage — und über Verlauf und Markdown-Export wieder
         heraus.
 
         Der Preis ist ein Rewrite der Nachrichtenzeilen pro Turn. Bei einem

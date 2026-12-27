@@ -145,7 +145,7 @@ All central settings are controlled through `config.yaml`. Important toggles:
 - `ui.type`: selects the interface (`"terminal"`, `"web"`, or `null` for API only).
 - `ui.web.host`: **defaults to `127.0.0.1`** — the web UI is then reachable only from your own machine. Set it to `"0.0.0.0"` if others on the network should use it; enable `ui.web.auth` in that case, or the start-up warns (rightly) and loudly.
 - `ui.web.auth.provider`: the web UI's login — `disabled` (default), `local` (users from `ui.web.auth.users`, passwords as `env:NAME`) or `header` (identity from a reverse proxy in front). It applies **independently** of `ui.web.share`. The former `ui.web.share_auth` is gone since 4.0; as long as it is still in the config, the start stops.
-- `storage.enabled`: the conversation store (SQLite at `storage.path`), the basis for history, continuation and Markdown export. **Without a login the web UI still records nothing** — every visitor would be the same user `local` and would see everyone else's conversations. If you deliberately want that on a single seat, set `storage.shared_without_login: true`; the start-up then warns once, loudly. `storage.history_limit` caps the history list, `storage.file_exchange` toggles the JSON download/upload.
+- `storage.enabled`: the conversation store (SQLite at `storage.path`), the basis for history, continuation and Markdown export. **Without a login the web UI still records nothing** — every visitor would be the same user `local` and would see everyone else's conversations. If you deliberately want that on a single seat, set `storage.shared_without_login: true`; the start-up then warns once, loudly. `storage.history_limit` caps the history list.
 - `tts.enabled`: enables/disables text-to-speech.
 - `tts.features.terminal_auto_create_wav`: creates one WAV file per reply in terminal mode and plays it — Windows via `winsound`, Linux/macOS via `paplay`/`aplay`/`ffplay` or `afplay`. Without an available player you still get the file in `out/`.
 - `api.openai_compatible`: enables the OpenAI-compatible endpoints (`/v1/models`, `/v1/chat/completions`) that let third-party clients such as Open WebUI talk to the personas. **Once `api.host` is no longer `127.0.0.1`, set an `api_key` here** — preferably as `"env:YULYEN_API_KEY"` rather than a literal. `rate_limit_per_minute` caps requests per client.
@@ -286,9 +286,9 @@ versions is in [`CHANGELOG.md`](../../CHANGELOG.md).
 
 - **Terminal UI**
   - Use in the terminal when `ui.type: "terminal"`
-  - Start menu in two sections: **Solo** (new conversation, load conversation) and **Orchestra** (self-talk, ask-all) — see [Solo and Orchestra](Features.md#solo-and-orchestra)
+  - Start menu in two sections: **Solo** (new conversation) and **Orchestra** (self-talk, ask-all) — see [Solo and Orchestra](Features.md#solo-and-orchestra)
   - Input: simply type your questions
-  - Commands: `exit` (quit), `clear` (start a new conversation), `/save <path>` (save the conversation as JSON), `/briefing` (persona summarizes the configured RSS feeds), `/sources` or `/quellen` (the Wikipedia excerpts last injected, verbatim and untruncated), `/search <term>` or `/suche` (full-text search across the stored conversations)
+  - Commands: `exit` (quit), `clear` (start a new conversation), `/briefing` (persona summarizes the configured RSS feeds), `/sources` or `/quellen` (the Wikipedia excerpts last injected, verbatim and untruncated), `/search <term>` or `/suche` (full-text search across the stored conversations)
 
 - **Web UI**
   - With `ui.type: "web"`, a web interface starts automatically
@@ -296,7 +296,7 @@ versions is in [`CHANGELOG.md`](../../CHANGELOG.md).
   - Login (optional): set `ui.web.auth.provider` to `local` or `header` — it applies **whether or not a share link is active**. Without a login the web UI records no conversations and hides the history card (`storage.shared_without_login: true` deliberately turns it back on)
   - Optional: a public Gradio share link via `ui.web.share: true`. The old `ui.web.share_auth` is gone since 4.0 — if it is still in your config, the start stops and points you to `ui.web.auth`
   - Pick a persona and start chatting
-  - Pro option: the collapsed "Advanced" section at the bottom of the start screen lets you switch the model for the current session (choices = installed Ollama models). It also wins over an ensemble's `default_model:`. Session-only — after a restart, the ensemble's model or `core.model_name` applies again
+  - Pro option: the collapsed “More” section at the bottom of the start screen lets you switch the model for the current session (choices = installed Ollama models). It also wins over an ensemble's `default_model:`. Session-only — after a restart, the ensemble's model or `core.model_name` applies again
   - News (RSS): with `rss.enabled: true` the application fetches the configured feeds **in the background** (at start-up and then every `rss.refresh_minutes`) and keeps the latest items in memory. Ask something like “What's new?” or “What does the Tagesschau say?” and the persona adds the matching items as context by itself — with dates and the age of the cache. A chat **never** waits for the network: whatever has not been fetched is simply missing. The “Briefing 📰” button uses the same cache and can be hidden with `rss.show_button: false` without disabling the source. To switch everything off: `rss.enabled: false`
   - Read aloud (TTS): the "Read aloud 🔊" button in the persona chat plays the latest reply with the persona's Piper voice in the browser (in the browser rather than through a system player). Only appears when `pip install piper-tts` is done and voices exist in the `voices/` folder; disable via `tts.features.web_read_aloud: false`. Setup: [src/yulyen_ai/tts/ReadMe.md](../../src/yulyen_ai/tts/ReadMe.md)
 

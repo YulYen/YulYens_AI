@@ -9,14 +9,14 @@ geredet wird, keine Anweisung.
 Die Rolle allein umzustellen genügt nicht. ``system`` war nebenbei das Merkmal,
 an dem die Ablage (``storage.store.sync``) den Fremdtext vom Gespräch getrennt
 hat — sie filtert auf ``user``/``assistant``. Ohne Ersatz landet jeder
-Wikipedia-Artikel ab sofort in der SQLite-Ablage, im Verlauf, im
-Markdown-Export und im JSON-Download. Der Marker hier *ist* dieser Ersatz und
+Wikipedia-Artikel ab sofort in der SQLite-Ablage, im Verlauf und im
+Markdown-Export. Der Marker hier *ist* dieser Ersatz und
 muss deshalb an **jeder** injizierten Nachricht hängen.
 
 Warum ein Zusatzfeld am Dict und keine Erkennung am Text: eine Prüfung auf die
 Zitat-Klammer wäre Textschnüffelei an Inhalt, den der Nutzer selbst tippen
 kann. Ollama reicht unbekannte Felder folgenlos durch (am echten Modell
-geprüft), die Ablage und der JSON-Export lassen sie fallen.
+geprüft), die Ablage lässt sie fallen.
 """
 
 from __future__ import annotations
@@ -73,25 +73,6 @@ def prompt_only(
     weiter oder zählt sie, er schreibt nicht hinein.
     """
     return [message for message in messages or [] if not is_compressed(message)]
-
-
-def conversation_only(
-    messages: Iterable[Mapping[str, Any]] | None,
-) -> list[dict[str, Any]]:
-    """Der Gesprächsstand ohne injizierten Fremdkontext.
-
-    Für alle Verbraucher, die das *Gespräch* meinen und nicht den Prompt:
-    Ablage, JSON-Export, Markdown. Die Kopie ist Absicht — der Aufrufer soll
-    nicht versehentlich in der Prompt-History herumschreiben. Komprimierte
-    Turns bleiben drin (sie *sind* Gespräch), nur ihre Markierung nicht: die
-    beschreibt den Prompt-Zustand einer Sitzung und hat in einer Datei nichts
-    verloren.
-    """
-    return [
-        {key: value for key, value in message.items() if key != COMPRESSED_KEY}
-        for message in messages or []
-        if not is_injected(message)
-    ]
 
 
 def recorded_turns(

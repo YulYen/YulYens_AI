@@ -40,7 +40,7 @@ class SessionContext:
     # Läuft ein AI-Dialog, gehört auch dessen Runner der Sitzung.
     self_talk_runner: Any = None
 
-    # Temporäre Dateien, die diese Sitzung ausliefert (WAV, JSON, Markdown) —
+    # Temporäre Dateien, die diese Sitzung ausliefert (WAV, Markdown) —
     # je Art die zuletzt erzeugte. Sie muss den Response überleben, die
     # vorherige darf beim nächsten Mal weg.
     tmp_files: dict[str, str] = field(default_factory=dict)

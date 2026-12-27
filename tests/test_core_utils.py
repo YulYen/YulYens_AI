@@ -48,20 +48,6 @@ def test_token_estimate_logs_on_debug_not_info(caplog):
     assert "approx_token_count" in caplog.text
 
 
-def test_file_exchange_defaults_to_on_and_can_be_switched_off():
-    from types import SimpleNamespace
-
-    from yulyen_ai.core.utils import is_file_exchange_enabled
-
-    # Ohne Sektion und ohne Schlüssel: an — der Austausch war immer da.
-    assert is_file_exchange_enabled(SimpleNamespace()) is True
-    assert is_file_exchange_enabled(SimpleNamespace(storage={})) is True
-    assert (
-        is_file_exchange_enabled(SimpleNamespace(storage={"file_exchange": False}))
-        is False
-    )
-
-
 def test_module_available_survives_a_stub_without_spec():
     """`find_spec` wirft ValueError, wenn ein Modul ohne __spec__ registriert ist.
 

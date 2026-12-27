@@ -57,6 +57,30 @@ Und der Grund, warum der Browser-Rauchtest existiert: er hat in dieser Runde
 den einen echten Fund gemacht. In-process waren 1154 Tests grün, während der
 Patch-Zielpfad `ui.web_ui.module_available` ins Leere zeigte.
 
+### Die Startseite beantwortet eine Frage (#68, 2026-12-27)
+
+„Mit wem willst du reden?" Vorher standen Personas, Gast, Self-Talk, Ask-All,
+Upload und Modellwahl gleichrangig nebeneinander, der einzige farbige Knopf war
+„Frage an alle", und auf dem Handy war die Seite 2944 px hoch (jetzt rund
+1250). Jetzt gibt es drei Ränge, und **eine neue Funktion bekommt einen davon,
+keinen vierten**:
+
+1. **Große Karte** — nur Personas des Ensembles.
+2. **Flache Zeile** (`_compact_card`) — was mehrere Personas oder den Verlauf
+   betrifft.
+3. **Zugeklappt unter „Mehr"** — was man beim ersten Besuch nicht braucht: Gast
+   und Modellwahl. Ein Test hält das fest (`test_web_ui_wiring.py`).
+
+Die Akzentfarbe steht in `ui/webui_style.py` (`ACCENT`), nirgends sonst; das
+CSS nennt nur Gradios Variablen, auch das prüft ein Test. Petrol, weil es zu
+den warmen Porträts einen ruhigen Gegenpol bildet und sich vom Rot von „Stop"
+und „Löschen" absetzt. Gefüllte Knöpfe nehmen Stufe 700 statt Gradios 500: weiß
+auf Petrol 500 hat nur rund 2,5:1 Kontrast.
+
+Zwei Gradio-Fallen dabei: `theme=` wirkt wie `js=` nur an `launch()`, und
+`elem_classes` einer `gr.Group` landet auf **zwei** verschachtelten Elementen —
+ein Rahmen steht sonst doppelt.
+
 ### Sitzungszustand gehört in den `gr.State`, nicht ans WebUI-Objekt
 Die `WebUI` ist ein **Singleton der AppFactory** und bedient alle Browser
 gleichzeitig. Persona, Streamer, die beiden Kill-Switches und der
@@ -76,7 +100,7 @@ Konsequenzen fürs Weiterbauen:
   Am WebUI-Objekt bleibt nur, was für alle gleich ist (Config-Flags, Auth, Texte).
 - Der Default-Wert muss `deepcopy`-fähig sein — ein Streamer im Default würde die
   Trennung still wieder aufheben.
-- Auslieferungsdateien (WAV, JSON, Markdown) hängen aus demselben Grund an der
+- Auslieferungsdateien (WAV, Markdown) hängen aus demselben Grund an der
   Sitzung (`SessionContext.tmp_files`): sonst räumt ein Download im einen Browser
   die Datei eines anderen weg. Beim nächsten Mal wird die vorherige Datei
   derselben Art gelöscht, das Verzeichnis räumt ein `atexit`-Handler ab.

@@ -1,9 +1,9 @@
 """Welche optionalen Funktionen die WebUI anbietet — und warum nicht (#56).
 
-Sechs Fragen, die vorher in `WebUI.__init__` nebeneinander lagen und jede
+Fragen, die vorher in `WebUI.__init__` nebeneinander lagen und jede
 anders beantwortet wurde: mal aus der Config, mal aus einem installierten
 Paket, mal aus der Ablage. Als lose Bools am Objekt war das schwer zu
-überblicken und noch schwerer zu erweitern — wer eine siebte Funktion ergänzt,
+überblicken und noch schwerer zu erweitern — wer eine Funktion ergänzt,
 sieht nirgends, dass es dazu ein *Muster* gibt.
 
 **Das Muster ist der zweistufige Schalter.** Zwei der Funktionen hängen nicht
@@ -36,7 +36,6 @@ from typing import TYPE_CHECKING, Any
 from yulyen_ai.core.utils import (
     is_broadcast_enabled,
     is_broadcast_parallel,
-    is_file_exchange_enabled,
     module_available,
 )
 
@@ -55,7 +54,6 @@ class WebFeatures:
     """
 
     history: bool
-    file_exchange: bool
     broadcast: bool
     broadcast_parallel: bool
     tts_read_aloud: bool
@@ -77,7 +75,6 @@ class WebFeatures:
 
         features = cls(
             history=bool(getattr(store, "records", False)),
-            file_exchange=is_file_exchange_enabled(cfg),
             broadcast=is_broadcast_enabled(cfg),
             broadcast_parallel=is_broadcast_parallel(cfg),
             tts_read_aloud=wanted_tts and module_available("piper"),

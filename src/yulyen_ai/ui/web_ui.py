@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import atexit
-import json
 import logging
 import os
 import shutil
@@ -9,7 +8,6 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterator
-from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -17,12 +15,10 @@ import gradio as gr
 import requests
 
 from yulyen_ai.config.personas import _load_system_prompts, get_all_persona_names
-from yulyen_ai.core.context_injection import conversation_only
 from yulyen_ai.core.system_checks import fetch_model_names
 from yulyen_ai.rss.feeds import _rss_cache_of
 from yulyen_ai.ui.continuation import GUEST_APP as _GUEST_APP
 from yulyen_ai.ui.continuation import continuable_persona
-from yulyen_ai.ui.conversation_io_terminal import load_conversation
 from yulyen_ai.ui.history_access import ConversationHistory
 from yulyen_ai.ui.self_talk import SelfTalkRunner
 from yulyen_ai.ui.session import SessionContext
@@ -38,11 +34,11 @@ from yulyen_ai.ui.webui_format import (
     user_bubble,
 )
 from yulyen_ai.ui.webui_layout import (
-    PERSONA_OUTPUT_KEYS,
     as_persona_outputs,
     build_ui,
     theme_restore_js,
 )
+from yulyen_ai.ui.webui_style import build_theme
 from yulyen_ai.wiki.lookup import (
     WikiLookup,
 )
@@ -55,14 +51,9 @@ if TYPE_CHECKING:
 ChatPair = ChatMessage
 Message = dict[str, str]
 
-# GUEST_APP und die Fortsetzbarkeits-Regel liegen in ui/continuation.py, weil
-# sie das Terminal genauso braucht (es liest dieselben JSON-Dateien). Hier nur
+# GUEST_APP und die Fortsetzbarkeits-Regel liegen in ui/continuation.py. Hier nur
 # re-exportiert, damit bestehende Importe aus web_ui weiter funktionieren.
 GUEST_APP = _GUEST_APP
-
-# Hochgeladene Gespräche ebenfalls: sie sind fortsetzbar wie ein eigenes, aber
-# im Verlauf soll erkennbar bleiben, dass sie von außen kamen.
-IMPORT_APP = "web-import"
 
 # Adressen, bei denen nur der eigene Rechner mithört.
 _LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
@@ -93,7 +84,7 @@ def _warn_if_exposed_without_login(host: str, port: int, gradio_auth: Any) -> No
     )
 
 
-# Auslieferungsdateien (WAV, JSON, Markdown) liegen in einem eigenen
+# Auslieferungsdateien (WAV, Markdown) liegen in einem eigenen
 # Verzeichnis, das am Prozessende komplett verschwindet. Sie müssen den
 # Response überleben, können also nicht sofort nach dem Schreiben weg.
 _tmp_dir_lock = threading.Lock()
@@ -200,9 +191,6 @@ class WebUI:
     def _reset_conversation_state(self) -> list[Message]:
         return []
 
-    def _reset_meta_state(self) -> dict:
-        return {}
-
     def _open_conversation(self, persona_name: str, user: str, app: str = "web") -> str:
         """Neues Gespräch anlegen (#54).
 
@@ -276,20 +264,6 @@ class WebUI:
         identity = self.auth.identity_from_request(None)
         return identity.name or "unknown"
 
-    def _build_meta(self, persona_name: str, user: str = "", app: str = "web") -> dict:
-        # `app` muss mitkommen: sonst trägt die heruntergeladene JSON eines
-        # Gasts „web" statt GUEST_APP, und beim Hochladen wäre die Markierung
-        # verloren, an der _continuable_persona den Gast erkennt.
-        return {
-            "created_at": datetime.now().isoformat(),
-            "model": self._chat_model(persona_name, app),
-            "persona": persona_name,
-            "app": app,
-            # Nie leer: ohne Anmeldung der lokale Standardnutzer, sonst der
-            # angemeldete Name — #25 und #24 sollen sich darauf verlassen können.
-            "user": user or self._fallback_user(),
-        }
-
     def _chat_model(self, persona_name: str, app: str = "web") -> str:
         """Das Modell, mit dem dieses Gespräch zu zweit läuft (#85).
 
@@ -312,8 +286,16 @@ class WebUI:
         return result
 
     def _orchestra_hint(self) -> str:
+        """Das gemeinsame Modell nennen, wenn es etwas zu unterscheiden gibt.
+
+        Spielen ohnehin alle auf demselben, wäre der Name auf der Startseite
+        nur Rauschen (#68); im Chat nennt ihn der Begrüßungssatz.
+        """
+        if not self._solo_models():
+            return self._t("web_orchestra_hint")
         return self._t(
-            "web_orchestra_hint", model_name=str(self.factory.default_model())
+            "web_orchestra_hint_shared_model",
+            model_name=str(self.factory.default_model()),
         )
 
     def _orchestra_markdown(self) -> str:
@@ -347,11 +329,7 @@ class WebUI:
             "input_box": gr.update(value="", visible=False, interactive=False),
             "send_btn": gr.update(visible=False, interactive=False),
             "new_chat_btn": gr.update(visible=False),
-            "download_btn": gr.update(visible=False),
-            "download_file": gr.update(value=None, visible=False),
-            "save_status": gr.update(value="", visible=False),
             "history_state": self._reset_conversation_state(),
-            "meta_state": self._reset_meta_state(),
             "ask_all_group": gr.update(visible=False),
             "ask_all_results": gr.update(value="", visible=False),
             "ask_all_question": gr.update(
@@ -360,7 +338,6 @@ class WebUI:
             "ask_all_submit": gr.update(visible=False, interactive=True),
             "ask_all_new_chat": gr.update(visible=False),
             "ask_all_status": gr.update(value="", visible=False),
-            "load_status": gr.update(value="", visible=False),
             "self_talk_group": gr.update(visible=False),
             "self_talk_status": gr.update(value="", visible=False),
             "self_talk_persona_a": gr.update(value=None, interactive=True),
@@ -439,10 +416,8 @@ class WebUI:
             ),
             send_btn=gr.update(visible=True, interactive=True),
             new_chat_btn=gr.update(visible=True),
-            download_btn=gr.update(visible=self.features.file_exchange),
             briefing_btn=gr.update(visible=self.chat.briefing_enabled),
             read_aloud_btn=gr.update(visible=self.features.tts_read_aloud),
-            meta_state=self._build_meta(persona["name"], user=user, app=app),
             conversation_state=conversation_id,
             ask_all_question=gr.update(
                 value="",
@@ -544,7 +519,7 @@ class WebUI:
             session.streamer = self.factory.get_streamer_for_persona(session.bot)
             # Der neue Streamer schreibt in dasselbe Gespräch weiter (#54).
             # Über die UI ist dieser Fall derzeit nicht auslösbar — das
-            # Modell-Dropdown sitzt im „Erweitert"-Akkordeon der Startseite und
+            # Modell-Dropdown sitzt unter „Mehr" auf der Startseite und
             # ist während eines Chats nicht sichtbar. Die Verdrahtung steht
             # trotzdem, damit sie nicht fehlt, sobald es das ist.
             self._stamp_conversation(session, conversation_id)
@@ -657,8 +632,7 @@ class WebUI:
         ref, messages = loaded
         return gr.update(value=conversation_markdown(ref, messages, self._t))
 
-    # Die Regel selbst steht in ui/continuation.py — sie gilt für alle drei
-    # Wege in ein gespeichertes Gespräch, auch für den im Terminal.
+    # Die Regel selbst steht in ui/continuation.py.
     _continuable_persona = staticmethod(continuable_persona)
 
     def _on_history_open(
@@ -709,21 +683,9 @@ class WebUI:
         self._stamp_user(session, ref.user)
         self._stamp_conversation(session, ref.id)
 
-        meta = {
-            "created_at": ref.created_at,
-            "model": ref.model,
-            "persona": ref.persona,
-            "app": ref.app,
-            "user": ref.user,
-        }
-        loaded = self._conversation_loaded_updates(
-            ref.persona.lower(), persona, meta, messages, input_placeholder
+        return self._conversation_loaded_updates(
+            ref.persona.lower(), persona, messages, input_placeholder, ref.id
         )
-        # _conversation_loaded_updates kennt die Ablage nicht — die ID muss
-        # gesetzt werden, sonst schreibt das fortgesetzte Gespräch ins Leere.
-        as_dict = dict(zip(PERSONA_OUTPUT_KEYS, loaded, strict=True))
-        as_dict["conversation_state"] = ref.id
-        return as_persona_outputs(as_dict)
 
     def _on_history_export(
         self, session: SessionContext, conversation_id: str | None, user: str
@@ -827,7 +789,7 @@ class WebUI:
             conversation_id=conversation_id,
             # Der Gast hat kein Bild — lieber leer als ein toter Pfad.
             image_path=None,
-            # Markierung bis in die heruntergeladene JSON durchreichen.
+            # Der Gast spielt immer auf dem gemeinsamen Modell (#85).
             app=GUEST_APP,
         )
         return guest_updates
@@ -872,8 +834,6 @@ class WebUI:
                 gr.update(value="", visible=False, interactive=False),
                 gr.update(visible=False, interactive=False),
                 gr.update(visible=False),
-                gr.update(value=None),
-                gr.update(value="", visible=False),
             )
 
         if persona_a == persona_b:
@@ -885,8 +845,6 @@ class WebUI:
                 gr.update(value="", visible=False, interactive=False),
                 gr.update(visible=False, interactive=False),
                 gr.update(visible=False),
-                gr.update(value=None),
-                gr.update(value="", visible=False),
             )
 
         if not start_prompt:
@@ -898,8 +856,6 @@ class WebUI:
                 gr.update(value="", visible=False, interactive=False),
                 gr.update(visible=False, interactive=False),
                 gr.update(visible=False),
-                gr.update(value=None),
-                gr.update(value="", visible=False),
             )
 
         session.self_talk_runner = SelfTalkRunner(
@@ -914,7 +870,6 @@ class WebUI:
         )
         chat_history = [user_bubble(start_prompt)]
         history_state = [{"role": "user", "content": start_prompt}]
-        meta = self._build_meta(f"self-talk:{persona_a},{persona_b}")
         return (
             gr.update(value="", visible=False),
             gr.update(value=chat_history, label=title, visible=True),
@@ -922,8 +877,6 @@ class WebUI:
             gr.update(value="", visible=False, interactive=False),
             gr.update(visible=False, interactive=False),
             gr.update(visible=True),
-            meta,
-            gr.update(value="", visible=False),
         )
 
     def _run_self_talk_stream(
@@ -968,25 +921,19 @@ class WebUI:
             if session.stream_stop is stop:
                 session.stream_stop = None
 
-    def _load_failure_updates(self, message: str) -> tuple:
-        updates = self._reset_updates()
-        updates["load_status"] = gr.update(value=message, visible=True)
-        return as_persona_outputs(updates)
-
     def _conversation_loaded_updates(
         self,
         persona_key: str,
         persona: dict[str, Any],
-        meta: dict,
         messages: list[Message],
         input_placeholder: str,
-        conversation_id: str = "",
+        conversation_id: str,
     ) -> tuple:
         display_name = persona["name"].title()
         focus_text = f"### {persona['name']}\n{persona['description']}"
         chat_history = messages_to_chat_history(messages)
 
-        greeting = self._t("web_load_status_success", persona_name=display_name)
+        greeting = self._t("history_opened", persona_name=display_name)
 
         updates = self._reset_updates()
         updates.update(
@@ -1002,122 +949,23 @@ class WebUI:
             ),
             send_btn=gr.update(visible=True, interactive=True),
             new_chat_btn=gr.update(visible=True),
-            download_btn=gr.update(visible=self.features.file_exchange),
             briefing_btn=gr.update(visible=self.chat.briefing_enabled),
             read_aloud_btn=gr.update(visible=self.features.tts_read_aloud),
             history_state=messages,
-            meta_state=meta,
             ask_all_question=gr.update(
                 value="",
                 visible=False,
                 interactive=True,
                 placeholder=self.ask_all_placeholder,
             ),
-            load_status=gr.update(value=greeting, visible=True),
             # Ohne die ID schriebe die Fortsetzung ins Leere: SqliteStore.append
             # steigt bei leerer conversation_id sofort aus.
             conversation_state=conversation_id,
+            # Wie beim frischen Gespräch — hier ist die letzte Antwort sogar
+            # schon da, die „Nochmal" neu erzeugen soll.
+            regenerate_btn=gr.update(visible=True, interactive=True),
         )
         return as_persona_outputs(updates)
-
-    def _on_load_conversation(
-        self,
-        session: SessionContext,
-        upload_path: str | None,
-        user: str,
-        persona_info: dict[str, dict[str, Any]],
-        input_placeholder: str,
-    ) -> tuple:
-        if not upload_path:
-            warning = self._t("web_load_missing_file")
-            return self._load_failure_updates(warning)
-
-        try:
-            meta, messages = load_conversation(upload_path)
-        except (OSError, ValueError) as exc:
-            msg = self._t("web_load_status_error", reason=str(exc))
-            return self._load_failure_updates(msg)
-
-        persona_name = meta.get("persona")
-        persona_key = (persona_name or "").lower()
-        # Dieselbe Prüfung wie im Verlauf: eine hochgeladene Gast-Konversation
-        # („Leah") darf nicht als die echte LEAH weiterlaufen — hier wöge das
-        # sogar schwerer, weil das Gespräch danach fortsetzbar wäre.
-        persona = self._continuable_persona(persona_name, meta.get("app"), persona_info)
-
-        if not persona:
-            msg = self._t(
-                "web_load_invalid_persona", persona_name=persona_name or "<unknown>"
-            )
-            return self._load_failure_updates(msg)
-
-        # Der Eigentümer ist, wer hochlädt — nicht, wer in der Datei steht.
-        # `meta.user` kommt vom Client; übernommen, legte eine präparierte
-        # Datei ein Gespräch in den Verlauf eines *anderen* Nutzers, und das
-        # eigene fortgesetzte Gespräch fehlte im eigenen.
-        user = user or self._fallback_user()
-        loaded_persona = str(persona["name"])
-        session.bot = loaded_persona
-        session.streamer = self.factory.get_streamer_for_persona(loaded_persona)
-        self._stamp_user(session, user)
-        # Eine hochgeladene Datei wird ab hier fortgesetzt — also gehört sie in
-        # die Ablage, sonst schriebe jeder weitere Turn ins Leere. Das Terminal
-        # macht das nach dem Laden längst (`TerminalUI._set_persona`); die WebUI
-        # war die Abweichlerin. Eigenes `app`, damit im Verlauf erkennbar
-        # bleibt, dass dieses Gespräch von außen kam.
-        conversation_id = self._open_conversation(loaded_persona, user, app=IMPORT_APP)
-        self._stamp_conversation(session, conversation_id)
-
-        normalized_meta = dict(meta)
-        normalized_meta.setdefault("app", "web")
-        normalized_meta["user"] = user
-
-        return self._conversation_loaded_updates(
-            persona_key,
-            persona,
-            normalized_meta,
-            messages,
-            input_placeholder,
-            conversation_id=conversation_id,
-        )
-
-    def _on_download_conversation(
-        self,
-        session: SessionContext,
-        messages: list[Message] | None,
-        meta: dict | None,
-    ) -> tuple:
-        if not (meta and meta.get("persona")) and not session.bot:
-            msg = self._t("no_selection_warning")
-            return gr.update(value=None, visible=False), gr.update(
-                value=msg, visible=True
-            )
-
-        try:
-            payload = {
-                "meta": meta or self._build_meta(session.bot or ""),
-                # Ohne injizierten Fremdkontext — die Datei ist das Gespräch,
-                # nicht der Prompt (#60). Der Terminal-Weg filtert in
-                # `save_conversation`; dieser hier baut sein Payload selbst und
-                # braucht den Filter deshalb ausdrücklich.
-                "messages": conversation_only(messages),
-            }
-
-            path = self._delivery_file(session, "download", ".json")
-            path.write_text(
-                json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
-            )
-            file_path = str(path)
-        except Exception as exc:  # pragma: no cover - UI utility
-            msg = self._t("web_save_status_error", reason=str(exc))
-            return gr.update(value=None, visible=False), gr.update(
-                value=msg, visible=True
-            )
-
-        success = self._t("web_save_status_ready")
-        return gr.update(value=file_path, visible=True), gr.update(
-            value=success, visible=True
-        )
 
     def _start_server(self, demo: gr.Blocks) -> None:
         launch_kwargs: dict[str, Any] = {
@@ -1130,6 +978,8 @@ class WebUI:
             # Seit Gradio 6 gehört das Lade-Skript hierher, nicht an
             # `gr.Blocks(js=…)` — dort wird es stillschweigend verworfen (#61a).
             "js": getattr(self, "theme_load_js", None),
+            # Dasselbe gilt für `theme`: am Blocks-Konstruktor wirkungslos.
+            "theme": build_theme(),
         }
 
         # Anmeldung gilt jetzt unabhängig von `share` (#53): die App horcht per
@@ -1174,11 +1024,11 @@ class WebUI:
         persona_btn_suffix = ui.get("persona_button_suffix")
         ask_all_button_label = ui.get("ask_all_button_label", "Frage an alle")
         ask_all_title = ui.get("ask_all_title", "Frage an alle Personas")
+        ask_all_description = ui.get("ask_all_description", "")
         ask_all_input_placeholder = self.ask_all_placeholder
         ask_all_moderator_label = ui.get(
             "ask_all_moderator_label", "Fazit 🎭 dazu (ein zusätzlicher Modelllauf)"
         )
-        load_label = ui.get("web_load_label", "Gespräch laden (JSON)")
         self_talk_button_label = ui.get("self_talk_button_label", "AI Dialog")
         self_talk_title = ui.get("self_talk_title", "AI Dialog")
         self_talk_description = ui.get(
@@ -1191,8 +1041,7 @@ class WebUI:
         self_talk_prompt_placeholder = ui.get(
             "self_talk_prompt_placeholder", "Gib den Start-Prompt ein …"
         )
-        save_button_label = ui.get("web_save_button", "Gespräch herunterladen (JSON)")
-        advanced_label = ui.get("web_advanced_label", "Erweitert")
+        advanced_label = ui.get("web_advanced_label", "Mehr")
         model_dropdown_label = ui.get("web_model_dropdown_label", "Modell")
         model_hint = ui.get("web_model_hint", "")
         model_choices = self._available_models(default_model)
@@ -1250,6 +1099,7 @@ class WebUI:
             send_button_label=send_button_label,
             ask_all_button_label=ask_all_button_label,
             ask_all_title=ask_all_title,
+            ask_all_description=ask_all_description,
             ask_all_input_placeholder=ask_all_input_placeholder,
             ask_all_moderator_label=ask_all_moderator_label,
             self_talk_button_label=self_talk_button_label,
@@ -1260,8 +1110,6 @@ class WebUI:
             self_talk_prompt_label=self_talk_prompt_label,
             self_talk_start_label=self_talk_start_label,
             self_talk_prompt_placeholder=self_talk_prompt_placeholder,
-            load_label=load_label,
-            save_button_label=save_button_label,
             advanced_label=advanced_label,
             model_dropdown_label=model_dropdown_label,
             model_hint=model_hint,
@@ -1291,7 +1139,6 @@ class WebUI:
             history_export_label=history_export_label,
             history_delete_label=history_delete_label,
             history_confirm_label=history_confirm_label,
-            file_exchange_enabled=self.features.file_exchange,
             history_enabled=self.features.history,
         )
         # Gradio 4.x requires events to be bound within a Blocks context.
