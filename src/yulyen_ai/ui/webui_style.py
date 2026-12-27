@@ -128,12 +128,58 @@ PAGE_CSS = """
     opacity: 0.75;
 }
 
-/* Profi-Optionen: bewusst dezent gehalten */
-.advanced-accordion {
+/* „Mehr": zugeklappt, aber sichtbar klickbar — gerahmt wie die Karten, die
+   ganze Zeile reagiert, und der Pfeil sieht aus wie ihre Knöpfe. Der lange
+   Selektor muss sein: eine Group nimmt ihren Kindern sonst den Rahmen. */
+.start-page > .styler > .block.advanced-accordion.advanced-accordion {
     border: 1px solid var(--border-color-primary) !important;
     border-radius: 14px !important;
+    background: var(--background-fill-primary) !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.07) !important;
+    padding: 0 !important;
 }
+.advanced-accordion > .label-wrap {
+    align-items: center;
+    margin: 0;
+    padding: 12px 14px 12px 24px;
+    border-radius: 13px;
+    text-align: left;
+}
+.advanced-accordion > .label-wrap > span:first-child {
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+/* Gradio dreht den Pfeil per Inline-Style zur Seite; hier zeigt er nach unten
+   (aufklappen) oder oben (zuklappen). */
+.advanced-accordion > .label-wrap > .icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--color-accent);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    transform: none !important;
+}
+.advanced-accordion > .label-wrap.open > .icon { transform: rotate(180deg) !important; }
+.advanced-accordion > .label-wrap:hover { background: var(--background-fill-secondary); }
+.advanced-accordion > .label-wrap:hover > .icon,
+.advanced-accordion > .label-wrap:focus-visible > .icon {
+    background: var(--button-primary-background-fill);
+    color: var(--button-primary-text-color);
+}
+.advanced-accordion > .label-wrap ~ * { padding: 4px 14px 14px; }
 .advanced-accordion .persona-card { height: auto; }
+.advanced-accordion .column { gap: 12px !important; }
+/* Gradio legt um Formularfelder eine eigene Fläche — im Dunkeln ein Klotz. */
+.advanced-accordion .form, .advanced-accordion .form > .block {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
 .advanced-hint { font-size: 0.85rem; opacity: 0.7; }
 
 /* Handy: Personas zu zweit nebeneinander, flache Karten ohne Icon. */
@@ -151,6 +197,7 @@ PAGE_CSS = """
         white-space: nowrap;
     }
     .compact-card > .styler > :first-child { display: none; }
+    .advanced-accordion > .label-wrap { padding-left: 14px; }
 }
 
 /* ---- Chat ---- */

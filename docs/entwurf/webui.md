@@ -61,8 +61,8 @@ Patch-Zielpfad `ui.web_ui.module_available` ins Leere zeigte.
 
 „Mit wem willst du reden?" Vorher standen Personas, Gast, Self-Talk, Ask-All,
 Upload und Modellwahl gleichrangig nebeneinander, der einzige farbige Knopf war
-„Frage an alle", und auf dem Handy war die Seite 2944 px hoch (jetzt rund
-1250). Jetzt gibt es drei Ränge, und **eine neue Funktion bekommt einen davon,
+„Frage an alle", und auf dem Handy war die Seite 2944 px hoch (jetzt knapp
+1300). Jetzt gibt es drei Ränge, und **eine neue Funktion bekommt einen davon,
 keinen vierten**:
 
 1. **Große Karte** — nur Personas des Ensembles.

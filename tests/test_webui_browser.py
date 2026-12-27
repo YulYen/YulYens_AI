@@ -560,3 +560,17 @@ def test_on_a_phone_the_personas_stand_in_pairs(browser, live_app):
         assert page.evaluate("document.documentElement.scrollWidth") <= 390
     finally:
         context.close()
+
+
+def test_more_unfolds_the_guest_and_the_model_choice(browser, live_app):
+    """Zugeklappt heißt nicht versteckt: ein Klick auf „Mehr" holt beides."""
+    with _open_page(browser, live_app.url) as page:
+        guest = page.get_by_role("button", name="Gast anlegen")
+        more = page.get_by_role("button", name=re.compile("^Mehr"))
+        expect(more).to_be_visible(timeout=30_000)
+        expect(guest).not_to_be_visible()
+
+        more.click()
+
+        expect(guest).to_be_visible()
+        expect(page.get_by_label("Modell", exact=True)).to_be_visible()
