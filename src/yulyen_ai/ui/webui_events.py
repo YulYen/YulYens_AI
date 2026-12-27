@@ -1,9 +1,9 @@
 """Die Gradio-Events der WebUI verdrahten (#56).
 
-333 Zeilen reine Verkabelung — sie sagen nichts darüber, *was* ein Handler
-tut, nur welcher Knopf ihn ruft und welche Komponenten er bedient. Zwischen
-der Handler-Logik machten sie die Klasse unlesbar; hier stehen sie am Stück
-und lassen sich als Ganzes überfliegen.
+Reine Verkabelung — hier steht nicht, *was* ein Handler tut, nur welcher Knopf
+ihn ruft und welche Komponenten er bedient. Zwischen der Handler-Logik machten
+diese Zeilen die Klasse unlesbar; hier stehen sie am Stück und lassen sich als
+Ganzes überfliegen.
 
 Der Ort ist auch der ehrliche: `webui_layout.py` **baut** die Oberfläche,
 dieses Modul **verbindet** sie, `web_ui.py` beantwortet die Klicks. Drei
@@ -21,9 +21,13 @@ from __future__ import annotations
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
+import gradio as gr
+
 from yulyen_ai.ui.webui_layout import (
     ASK_ALL_OUTPUT_KEYS,
+    HISTORY_OUTPUT_KEYS,
     PERSONA_OUTPUT_KEYS,
+    SELF_TALK_OUTPUT_KEYS,
     STREAM_CONTROL_KEYS,
     STREAM_OUTPUT_KEYS,
 )
@@ -36,23 +40,19 @@ def bind_events(
     ui: WebUI,
     components: dict[str, Any],
     persona_info: dict[str, dict[str, Any]],
-    greeting_template: str,
     input_placeholder: str,
 ) -> None:
     chatbot = components["chatbot"]
     input_box = components["input_box"]
     send_btn = components["send_btn"]
-    new_chat_btn = components["new_chat_btn"]
     history_state = components["history_state"]
     ask_all_results = components["ask_all_results"]
     ask_all_question = components["ask_all_question"]
     ask_all_submit = components["ask_all_submit"]
-    ask_all_new_chat = components["ask_all_new_chat"]
     ask_all_card_btn = components["ask_all_card_btn"]
     ask_all_moderator_check = components["ask_all_moderator_check"]
     ask_all_outputs = [components[key] for key in ASK_ALL_OUTPUT_KEYS]
     self_talk_card_btn = components["self_talk_card_btn"]
-    self_talk_status = components["self_talk_status"]
     self_talk_persona_a = components["self_talk_persona_a"]
     self_talk_persona_b = components["self_talk_persona_b"]
     self_talk_prompt = components["self_talk_prompt"]
@@ -88,7 +88,6 @@ def bind_events(
                 ui._on_persona_selected,
                 key=key,
                 persona_info=persona_info,
-                greeting_template=greeting_template,
                 input_placeholder=input_placeholder,
             ),
             inputs=[session_state, user_state],
@@ -134,7 +133,7 @@ def bind_events(
     stop_btn.click(
         fn=ui.chat.on_stop_stream,
         inputs=[session_state],
-        outputs=stream_buttons,
+        outputs=[],
         queue=False,
     )
 
@@ -178,20 +177,19 @@ def bind_events(
 
     # user_state gehört in *jeden* Verlauf-Handler: die Gesprächs-ID kommt
     # vom Client und wird von Gradio nicht gegen die Auswahlliste geprüft.
-    components["history_search"].change(
+    history_view = [components[key] for key in HISTORY_OUTPUT_KEYS]
+    # `.input`, nicht `.change`: nach dem Löschen leert ein Handler das Feld,
+    # und die Suche danach räumte dessen Meldung gleich wieder ab.
+    components["history_search"].input(
         fn=ui._on_history_search,
         inputs=[components["history_search"], user_state],
-        outputs=[
-            components["history_pick"],
-            components["history_preview"],
-            components["history_status"],
-        ],
+        outputs=history_view,
     )
 
-    components["history_pick"].change(
+    components["history_pick"].input(
         fn=ui._on_history_selected,
         inputs=[components["history_pick"], user_state],
-        outputs=[components["history_preview"]],
+        outputs=history_view,
         queue=False,
     )
 
@@ -213,20 +211,22 @@ def bind_events(
         queue=False,
     )
 
+    # Löschen fragt erst nach. Die Rückfrage gehört zur Auswahl und geht mit ihr
+    # (`_history_selection_updates`).
     components["history_delete_btn"].click(
+        fn=lambda: gr.update(visible=True),
+        outputs=[components["history_confirm_row"]],
+        queue=False,
+    )
+    components["history_confirm_no"].click(
+        fn=lambda: gr.update(visible=False),
+        outputs=[components["history_confirm_row"]],
+        queue=False,
+    )
+    components["history_confirm_yes"].click(
         fn=ui._on_history_delete,
-        inputs=[
-            components["history_pick"],
-            components["history_confirm"],
-            user_state,
-        ],
-        outputs=[
-            components["history_pick"],
-            components["history_preview"],
-            components["history_status"],
-            components["history_file"],
-            components["history_confirm"],
-        ],
+        inputs=[components["history_pick"], user_state],
+        outputs=history_view,
         queue=False,
     )
 
@@ -240,7 +240,6 @@ def bind_events(
     components["guest_start_btn"].click(
         fn=partial(
             ui._on_start_guest,
-            greeting_template=greeting_template,
             input_placeholder=input_placeholder,
         ),
         inputs=[
@@ -262,28 +261,31 @@ def bind_events(
             queue=False,
         )
 
-    self_talk_stream_evt = self_talk_start_btn.click(
-        fn=ui._on_start_self_talk,
-        inputs=[
-            session_state,
-            self_talk_persona_a,
-            self_talk_persona_b,
-            self_talk_prompt,
-        ],
-        outputs=[
-            self_talk_status,
-            chatbot,
-            history_state,
-            input_box,
-            send_btn,
-            new_chat_btn,
-        ],
-        queue=False,
-    ).then(
-        fn=ui._run_self_talk_stream,
-        inputs=[session_state, chatbot, history_state],
-        outputs=[chatbot, history_state],
+    self_talk_outputs = [components[key] for key in SELF_TALK_OUTPUT_KEYS]
+    self_talk_inputs = [
+        session_state,
+        self_talk_persona_a,
+        self_talk_persona_b,
+        self_talk_prompt,
+    ]
+    self_talk_evt = self_talk_start_btn.click(
+        fn=ui.self_talk.run,
+        inputs=self_talk_inputs,
+        outputs=self_talk_outputs,
         queue=True,
+        # Sonst zieht Gradio einen pulsierenden Rahmen um die ganze Seite; dass
+        # etwas läuft, zeigt schon die Bubble mit dem Namen.
+        show_progress="hidden",
+        # Gradio lässt je Handler sonst nur einen Lauf zu, für alle Browser
+        # zusammen. Ein Dialog ohne Ende sperrte damit jeden anderen aus.
+        concurrency_limit=None,
+    )
+    # Wie im Einzelchat ohne `cancels`: der Generator soll geordnet enden.
+    components["self_talk_stop_btn"].click(
+        fn=ui.self_talk.stop, inputs=[session_state], outputs=[], queue=False
+    )
+    components["self_talk_again_btn"].click(
+        fn=ui.self_talk.show_form, inputs=[], outputs=self_talk_outputs, queue=False
     )
 
     ask_all_submit_evt = ask_all_submit.click(
@@ -310,10 +312,10 @@ def bind_events(
         queue=True,
     )
 
-    # "New conversation" bricht laufende Streams aktiv ab (#2): das Schließen
+    # Der Weg zurück bricht laufende Streams aktiv ab (#2): das Schließen
     # des Generators löst über GeneratorExit das finally in
     # YulYenStreamingProvider.stream aus, das den LLM-Stream beendet.
-    new_chat_btn.click(
+    components["back_btn"].click(
         fn=ui._on_reset_to_start,
         inputs=[session_state],
         outputs=persona_outputs,
@@ -321,16 +323,10 @@ def bind_events(
         cancels=[
             input_submit_evt,
             send_click_evt,
-            self_talk_stream_evt,
+            self_talk_evt,
             briefing_evt,
             regenerate_evt,
+            ask_all_submit_evt,
+            ask_all_question_evt,
         ],
-    )
-
-    ask_all_new_chat.click(
-        fn=ui._on_reset_to_start,
-        inputs=[session_state],
-        outputs=persona_outputs,
-        queue=False,
-        cancels=[ask_all_submit_evt, ask_all_question_evt],
     )

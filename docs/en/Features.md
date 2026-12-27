@@ -65,7 +65,7 @@ By default everyone plays on the same model (`core.model_name`). A persona can, 
       temperature: 0.1
 ```
 
-PETER then answers **with Qwen when you talk to him alone** and **with the shared model in the orchestra**. The orchestra deliberately stays on one model: four personas on four models would mean loading time between every answer, or four models in GPU memory at once. The interface shows which one applies: the solo card names the persona's own model (the terminal shows it in brackets after the name), the greeting names the model that actually answers, and the orchestra heading names the shared one as soon as at least one persona differs from it.
+PETER then answers **with Qwen when you talk to him alone** and **with the shared model in the orchestra**. The orchestra deliberately stays on one model: four personas on four models would mean loading time between every answer, or four models in GPU memory at once. The interface shows which one applies: the solo card names the persona's own model (the terminal shows it in brackets after the name), the header above the conversation names the model that actually answers, and the orchestra heading names the shared one as soon as at least one persona differs from it.
 
 Good to know:
 
@@ -153,7 +153,7 @@ strongest — as its own section below the personas. The catch is in the label:
 **this costs one complete extra model run**, which is why it stays off until
 you tick it. Very long answers are trimmed for the verdict (visible as
 "[…truncated]" in the prompt) so four verbose personas cannot blow the context
-window. Cancelling the round with "New conversation" cancels the verdict too.
+window. Cancelling the round with "← Back to selection" cancels the verdict too.
 
 Additionally, `ui.type` can be set to `null` to operate the API exclusively. The web UI also supports an optional Gradio share link (`ui.web.share: true`). Its credentials come from the `ui.web.auth` section — which applies **whether or not a share link is active** (see "Sign-in"). The former `ui.web.share_auth` is gone since 4.0; if it is still in the config, the start stops.
 
@@ -163,22 +163,24 @@ While a reply is being generated, a **“Stop ⏹”** button takes the place of
 button in the web UI. Clicking it ends generation immediately and **keeps the partial
 answer** in the history, marked with `…[stopped]` — you usually stop precisely
 because the opening already tells you where this is going. Stop is token-accurate in
-the single chat and for the briefing; in the AI dialog it takes effect between
-speaker turns, because each reply there is fetched in one go.
+the single chat, for the briefing and in the AI dialog.
 
 **“Retry 🔄”** discards the last answer and has the same question answered again.
 The context stays untouched — the variation comes purely from the persona's
 temperature, so POPCORN (0.7) varies far more than PETER (0.1). Wiki and briefing
-hints above the answer stay in place.
+hints above the answer stay in place. “Retry” and “Read aloud” appear as soon as
+there is an answer.
 
 ## AI dialog (self-talk)
 
 The project includes an **AI dialog mode** in which two personas talk to each other automatically to solve a given task:
 
 - **Terminal UI:** Select “Self Talk” in the start menu, then choose Persona A, Persona B, and an initial prompt.
-- **Web UI:** A dedicated self-talk tile starts the same flow directly in the browser.
+- **Web UI:** The “AI Dialog” row on the start page starts the same flow directly in the browser. Replies appear word by word.
 - **Flow:** Both personas answer in turns; each generated reply is forwarded as the next input for the other persona.
-- **Automatic end:** The dialog stops once one persona emits the defined end token (`_endegelaende_`). To be forgiving with small models, a reply ending in `_ende_` also counts.
+- **Automatic end:** The dialog stops once one persona emits the defined end token (`_endegelaende_`). To be forgiving with small models, a reply ending in `_ende_` also counts. The web UI does not show the end token.
+- **No limit:** The dialog runs for as long as it needs. Once it outgrows the context window, the personas forget the oldest replies, but never the task. If the model stops answering, the dialog ends with a message.
+- **Stopping:** In the web UI “Stop ⏹” ends the dialog immediately, and everything said so far stays on screen. “New dialog” brings the form back with your previous entries. Closing the page ends the dialog too. In the terminal, press Ctrl+C.
 
 This mode is useful for brainstorming between two character styles or exploring multiple perspectives on the same question.
 
@@ -276,7 +278,7 @@ The server records even where the web UI would not record without a login. It is
 
 ## Finding conversations again
 
-Conversations live in a local SQLite file (`storage.path`, `data/conversations.sqlite3` by default) — not in log files. The “Open history 🗂” card lists them for review, lets you **continue** one, export it as Markdown, or delete it. Only your own conversations are listed, and ownership is checked server-side.
+Conversations live in a local SQLite file (`storage.path`, `data/conversations.sqlite3` by default) — not in log files. The “Open history 🗂” card lists them for review, lets you **continue** one, export it as Markdown, or delete it (after a confirmation). Only your own conversations are listed, and ownership is checked server-side.
 
 **Full-text search across your own conversations.** A search box sits above the
 picker in the history card; in the terminal, `/suche <term>` does the same. It
@@ -322,8 +324,10 @@ The username is recorded with every conversation in the store. The login applies
 
 - **Light and dark mode:** A button in the top right always offers the *other* mode (“🌙 Dark” while light, “☀️ Light” while dark). The switch happens in the browser: no reload, and the running conversation, the selected persona and any typed but unsent text stay where they are. The choice is stored in the browser and still applies on your next visit.
 - **A start page you can read at a glance:** The personas come first, large and with their portraits; below them, as flat rows, the orchestra functions (“AI Dialog”, “Ask everyone”, and “History” when conversations are stored). What you do not need on a first visit, the guest persona and the model choice, is folded away under “More”. On a phone the personas stand in pairs.
+- **The way back is always top left:** “← Back to selection” sits in the same place on every page.
+- **The input stays on screen:** The chat takes the space the window offers, on a desktop and on a phone; a small header shows who you are talking to and on which model.
 - **Copy an answer:** Every chat message carries a copy icon.
-- **Status line:** After each answer, the line below the chat shows how full the context window is (`Context █░░░ 424 / 8,192 tokens (5 %)`) and how fast the model was (`24.0 tok/s · first token after 1.9 s`). Past 75 % it is highlighted — that is exactly where the application starts trimming the conversation history.
+- **Status line:** After each answer, the line below the chat shows how full the context window is and how fast the model was (`Context 5% · 24.0 tok/s`). Hover over it for the exact token counts and the time to the first token. Past 75 % it is highlighted — that is exactly where the application starts trimming the conversation history.
 - **Warm up the model:** `python scripts/warmup_ping.py` loads the chat model before the app starts, for example at Windows startup or when VS Code opens. Large models such as `gemma4:26b` take well over a minute to load the first time; afterwards even the first question is answered right away. The model stays loaded for an hour (`--keep-alive`).
 
 ## News as a source (RSS)

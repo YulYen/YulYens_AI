@@ -37,13 +37,34 @@ class SessionContext:
     stream_stop: threading.Event | None = None
     ask_all_stop: threading.Event | None = None
 
-    # Läuft ein AI-Dialog, gehört auch dessen Runner der Sitzung.
-    self_talk_runner: Any = None
-
     # Temporäre Dateien, die diese Sitzung ausliefert (WAV, Markdown) —
     # je Art die zuletzt erzeugte. Sie muss den Response überleben, die
     # vorherige darf beim nächsten Mal weg.
     tmp_files: dict[str, str] = field(default_factory=dict)
+
+    def arm_stream_stop(self) -> threading.Event:
+        """Frischer Kill-Switch für den Stream, der gleich beginnt (#35)."""
+        stop = threading.Event()
+        self.stream_stop = stop
+        return stop
+
+    def stop_requested(self, stop: threading.Event) -> bool:
+        """Soll *dieser* Stream aufhören?
+
+        Über Identität geprüft: ein neuer Stream ersetzt `stream_stop`, und ein
+        noch laufender alter darf auf den Schalter des neuen nicht reagieren.
+        """
+        return self.stream_stop is stop and stop.is_set()
+
+    def disarm_stream_stop(self, stop: threading.Event) -> None:
+        """Der Stream ist zu Ende — seinen Schalter abräumen, nicht den des nächsten."""
+        if self.stream_stop is stop:
+            self.stream_stop = None
+
+    def request_stream_stop(self) -> None:
+        """Den laufenden Stream anhalten; ohne einen passiert nichts."""
+        if self.stream_stop is not None:
+            self.stream_stop.set()
 
     def clear_persona(self) -> None:
         """Zurück aufs Startraster: keine Persona, kein Streamer."""

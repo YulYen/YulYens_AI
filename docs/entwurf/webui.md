@@ -33,6 +33,10 @@ jetzt im Kopf von `ui/webui_ask_all.py`. Bewusst **nicht** mitgezogen:
 `web_ui.py` jetzt noch steht (Navigation, Verlauf, Gast, Self-Talk, Laden), ist
 genau die stark gekoppelte Masse, vor der der Absatz oben warnt.
 
+**Nachtrag 2026-12-27 (#111): der AI-Dialog ist aus demselben Grund umgezogen.**
+Seit er keine Obergrenze hat und trotzdem sofort anhaltbar sein muss, besitzt er
+eine Regel; sie steht im Kopf von `ui/webui_self_talk.py`. Der Gast bleibt.
+
 Beim Umzug ist die zweite Falle von unten prompt wieder aufgetreten: ein
 Testhelfer setzte `web_ui.features = replace(…, broadcast_parallel=False)`
 *nach* dem Bauen, der Controller hatte den Schalter da schon. Zwei Tests liefen
@@ -80,6 +84,47 @@ auf Petrol 500 hat nur rund 2,5:1 Kontrast.
 Zwei Gradio-Fallen dabei: `theme=` wirkt wie `js=` nur an `launch()`, und
 `elem_classes` einer `gr.Group` landet auf **zwei** verschachtelten Elementen —
 ein Rahmen steht sonst doppelt.
+
+### Die Unterseiten: ein Rückweg, und die Eingabe bleibt im Bild (#111, 2026-12-27)
+
+Vorher war das Porträt so groß, dass man für die Eingabe scrollen musste, und
+der Rückweg hieß „Neue Unterhaltung" und stand je nach Seite woanders. Die
+Regeln seither:
+
+- **Ein Rückweg** (`back_btn`, oben links) für alle Seiten. Er bricht deshalb
+  auch **alle** Streams ab; ein neuer streamender Handler gehört in seine
+  `cancels`-Liste, ein Test zählt nach.
+- **Die Höhe des Chats rechnet das CSS** (`--chat-height`: Fenster minus
+  `--chat-around`). Wer über oder unter dem Chat etwas dauerhaft einbaut, zieht
+  `--chat-around` nach; der Browser-Test prüft beide Fenstergrößen.
+- **Knöpfe zur letzten Antwort erscheinen mit der Antwort**
+  (`answer_tool_updates`), Verlauf-Knöpfe erwachen mit der Auswahl. Ein Knopf,
+  der nur eine Fehlermeldung auslösen kann, ist nicht da oder gesperrt.
+- **Unterseiten sind `gr.Column`, nicht `gr.Group`** — die Group legt eine graue
+  Fläche unter alles und klebt die Felder aneinander.
+- **Die Rückfrage zum Löschen gehört zur Auswahl.** Mit jeder neuen Auswahl
+  verschwindet sie, sonst gälte ein „Ja" für ein anderes Gespräch.
+
+Sechs Gradio-Fallen dabei (gemessen auf 6.34):
+
+- **Gradio nimmt den `value` aus einem ausgelieferten Update heraus**
+  (`postprocess_update_dict` ruft `pop`). Wer dasselbe Dict ein zweites Mal
+  schickt, schickt es ohne Text. Und von zwei Updates, die im selben Moment
+  ankommen, verschluckt der Browser manchmal eines: die Statuszeile blieb bei
+  sehr schnellen Antworten in 2 von 3 Läufen leer. `with_controls` nennt im
+  Schluss-Yield deshalb den vollen Stand, als Kopie (`_settle`).
+- **Je Handler läuft sonst nur ein Aufruf, über alle Browser hinweg**
+  (`default_concurrency_limit=1`). Ein AI-Dialog ohne Ende sperrte jeden anderen
+  aus: der zweite Browser zeigte nach vier Sekunden null Beiträge. Deshalb dort
+  `concurrency_limit=None`.
+- **Der Papierkorb im Chatbot lässt sich nicht abschalten**, nur per CSS
+  ausblenden. Er leert allein die Anzeige, das Modell weiß weiter alles.
+- **`.change` feuert auch, wenn ein Handler den Wert setzt, `.input` nur beim
+  Nutzer.** Nach dem Löschen räumte die Suche sonst die Meldung wieder ab.
+- **`.gradio-container` hat `overflow: hidden`**, und das macht jedes
+  `position: sticky` darin wirkungslos. `clip` nicht.
+- **Eine `gr.Column` als Ausgabe eines Streams** bekommt einen pulsierenden
+  Rahmen um die ganze Seite; `show_progress="hidden"` nimmt ihn weg.
 
 ### Sitzungszustand gehört in den `gr.State`, nicht ans WebUI-Objekt
 Die `WebUI` ist ein **Singleton der AppFactory** und bedient alle Browser

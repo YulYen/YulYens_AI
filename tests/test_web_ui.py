@@ -4,7 +4,6 @@ import logging
 import sys
 import threading
 import types
-from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -24,7 +23,9 @@ from yulyen_ai.ui.session import SessionContext
 from yulyen_ai.ui.web_ui import WebUI
 from yulyen_ai.ui.webui_layout import (
     ASK_ALL_OUTPUT_KEYS,
+    HISTORY_OUTPUT_KEYS,
     PERSONA_OUTPUT_KEYS,
+    STREAM_CONTROL_KEYS,
     STREAM_OUTPUT_KEYS,
 )
 from yulyen_ai.wiki.lookup import WikiLookup, WikiSnippet
@@ -47,7 +48,7 @@ def test_the_reset_leaves_nothing_of_the_last_session_visible():
     je ein Teilstück desselben Aufrufs prüften.
     """
     web_ui = _create_web_ui()
-    web_ui.features = replace(web_ui.features, tts_read_aloud=True)
+    web_ui.chat.read_aloud = True
     web_ui.chat.rss_cache = RssCache(feeds=[{"name": "q", "url": "u"}])
 
     out = _named(web_ui._reset_ui_updates())
@@ -61,13 +62,17 @@ def test_the_reset_leaves_nothing_of_the_last_session_visible():
         "sources_accordion",
         "ask_all_sources_accordion",
         "status_md",
+        "self_talk_stop_btn",
+        "self_talk_again_btn",
+        "history_preview",
+        "history_file",
+        # Eine offene Rückfrage zum Löschen überlebt den Weg zur Startseite nicht.
+        "history_confirm_row",
     ):
         assert out[key]["visible"] is False, key
     assert out["tts_audio"]["value"] is None
     for key in ("sources_md", "ask_all_sources_md", "status_md"):
         assert out[key]["value"] == "", key
-    # Ein gesetztes Lösch-Häkchen darf den Weg zur Startseite nicht überleben.
-    assert out["history_confirm"]["value"] is False
 
 
 def test_webui_start_server_uses_configured_host_and_port():
@@ -730,61 +735,6 @@ def test_a_broken_verdict_does_not_take_the_round_with_it():
     assert session.ask_all_stop is None
 
 
-def test_on_start_self_talk_validates_distinct_personas():
-    web_ui = _create_web_ui()
-    session = SessionContext()
-
-    updates = web_ui._on_start_self_talk(session, "Karl", "Karl", "Los geht's")
-
-    assert updates[0]["visible"] is True
-
-
-def test_on_start_self_talk_chatbot_value_passes_real_gradio_check():
-    """Die Startzeile muss durch das echte `gr.Chatbot` — nicht durch einen Vergleich.
-
-    Sie stand nach #61a noch im Paarformat `[(prompt, None)]`. Gradio 6 lehnt
-    das in `Chatbot._check_format` ab („Data incompatible with messages
-    format"), der Self-Talk startete in der WebUI nicht mehr. Kein Test hatte
-    den Erfolgsweg des Starts je durch Gradio geschickt.
-    """
-    # Echte Texte: der SelfTalkRunner formatiert beim Bauen seine Leitplanke.
-    web_ui = _create_web_ui(texts=Texts("de"))
-    web_ui.cfg.core = {"model_name": "m:1"}
-    session = SessionContext()
-
-    updates = web_ui._on_start_self_talk(session, "LEAH", "DORIS", "Los geht's")
-
-    chat_value = updates[1]["value"]
-    gr.Chatbot().postprocess(chat_value)
-    assert chat_value == [{"role": "user", "content": "Los geht's"}]
-    assert updates[2] == [{"role": "user", "content": "Los geht's"}]
-
-
-def test_run_self_talk_stream_yields_alternating_messages():
-    web_ui = _create_web_ui()
-    session = SessionContext()
-
-    runner = Mock()
-    runner.run_turn.side_effect = [
-        ("Karl", "Hallo", False, 1),
-        ("Yul", "Hi", True, 2),
-    ]
-    session.self_talk_runner = runner
-
-    outputs = list(web_ui._run_self_talk_stream(session, [], []))
-
-    assert outputs
-    final_chat, final_state = outputs[-1]
-    assert final_chat[-2:] == [
-        {"role": "assistant", "content": "Karl: Hallo"},
-        {"role": "assistant", "content": "Yul: Hi"},
-    ]
-    assert final_state[-2:] == [
-        {"role": "assistant", "content": "Karl: Hallo"},
-        {"role": "assistant", "content": "Yul: Hi"},
-    ]
-
-
 def test_on_show_self_talk_returns_expected_output_count_and_enables_setup():
     web_ui = _create_web_ui()
     session = SessionContext()
@@ -794,17 +744,7 @@ def test_on_show_self_talk_returns_expected_output_count_and_enables_setup():
     assert len(updates) == len(PERSONA_OUTPUT_KEYS)
     out = _named(updates)
     assert out["self_talk_group"]["visible"] is True
-    assert out["self_talk_start_btn"]["interactive"] is True
-
-
-def test_on_start_self_talk_clears_stale_runner_on_validation_error():
-    web_ui = _create_web_ui()
-    session = SessionContext()
-    session.self_talk_runner = Mock()
-
-    web_ui._on_start_self_talk(session, "Karl", "Karl", "Prompt")
-
-    assert session.self_talk_runner is None
+    assert out["back_btn"]["visible"] is True
 
 
 # ---- Modell-Auswahl (Profi-Option, #6) -------------------------------------
@@ -885,39 +825,50 @@ def test_on_model_selected_empty_choice_is_noop():
     assert update["visible"] is False
 
 
-def test_persona_selected_updates_reads_current_model_from_cfg():
-    """Das Greeting muss das aktuell wirksame Modell zeigen, nicht das vom Start."""
+def test_the_opened_chat_reads_current_model_from_cfg():
+    """Der Kopf muss das aktuell wirksame Modell zeigen, nicht das vom Start."""
 
     web_ui = _create_web_ui()
     web_ui.cfg.core = {"model_name": "override:1"}
     web_ui.cfg.ensemble = "test"
     persona = {"name": "Karl", "description": "Testpersona"}
 
-    updates = web_ui._persona_selected_updates(
-        "karl", persona, "Hallo {persona_name} — {model_name}", "Tippe hier"
-    )
+    updates = web_ui._chat_opened_updates("karl", persona, "Tippe hier")
 
     assert len(updates) == len(PERSONA_OUTPUT_KEYS)
-    assert "override:1" in _named(updates)["greeting_md"]["value"]
+    assert "override:1" in _named(updates)["focus_md"]["value"]
 
 
 # ---- Optionale Bedienelemente beim Persona-Start -------------------------
 
 
-def test_persona_selected_updates_shows_read_aloud_only_when_available():
+_TURN = [
+    {"role": "user", "content": "Frage"},
+    {"role": "assistant", "content": "Antwort"},
+]
+
+
+@pytest.mark.parametrize("available", [True, False])
+def test_the_answer_buttons_wait_for_an_answer(available):
+    """„Vorlesen" und „Nochmal" beziehen sich auf eine Antwort.
+
+    Im leeren Gespräch standen sie trotzdem da, und ein Klick brachte nur eine
+    Warnung. Aus dem Verlauf geholt, ist die Antwort schon da.
+    """
+    web_ui = _create_web_ui()
+    web_ui.cfg.ensemble = "test"
+    web_ui.chat.read_aloud = available
     persona = {"name": "Karl", "description": "Testpersona"}
 
-    for available, expected in ((True, True), (False, False)):
-        web_ui = _create_web_ui()
-        web_ui.cfg.core = {"model_name": "m:1"}
-        web_ui.cfg.ensemble = "test"
-        web_ui.features = replace(web_ui.features, tts_read_aloud=available)
+    fresh = _named(web_ui._chat_opened_updates("karl", persona, "Tippe"))
+    assert fresh["read_aloud_btn"]["visible"] is False
+    assert fresh["regenerate_btn"]["visible"] is False
 
-        updates = web_ui._persona_selected_updates(
-            "karl", persona, "Hallo {persona_name} — {model_name}", "Tippe hier"
-        )
-
-        assert _named(updates)["read_aloud_btn"]["visible"] is expected
+    resumed = _named(
+        web_ui._chat_opened_updates("karl", persona, "Tippe", messages=_TURN)
+    )
+    assert resumed["read_aloud_btn"]["visible"] is available
+    assert resumed["regenerate_btn"]["visible"] is True
 
 
 # ---- Briefing (RSS MVP, #15) ------------------------------------------------
@@ -1016,7 +967,7 @@ def test_respond_briefing_without_items_shows_empty_note_and_skips_stream():
     session.streamer.stream.assert_not_called()
 
 
-def test_persona_selected_updates_toggles_briefing_button():
+def test_the_opened_chat_toggles_briefing_button():
     persona = {"name": "Karl", "description": "Testpersona"}
 
     for enabled in (True, False):
@@ -1027,9 +978,7 @@ def test_persona_selected_updates_toggles_briefing_button():
         web_ui.chat.rss_cache = RssCache(feeds=[{"name": "q", "url": "u"}])
         web_ui.chat.rss_cfg = {"show_button": enabled}
 
-        updates = web_ui._persona_selected_updates(
-            "karl", persona, "Hallo {persona_name} — {model_name}", "Tippe hier"
-        )
+        updates = web_ui._chat_opened_updates("karl", persona, "Tippe hier")
 
         assert _named(updates)["briefing_btn"]["visible"] is enabled
 
@@ -1114,22 +1063,6 @@ def test_on_read_aloud_error_warns_and_stays_hidden(monkeypatch):
 
     mock_warning.assert_called_once()
     assert update["visible"] is False
-
-
-def test_persona_selected_updates_toggles_read_aloud_button():
-    persona = {"name": "Karl", "description": "Testpersona"}
-
-    for enabled in (True, False):
-        web_ui = _create_web_ui()
-        web_ui.cfg.core = {"model_name": "m:1"}
-        web_ui.cfg.ensemble = "test"
-        web_ui.features = replace(web_ui.features, tts_read_aloud=enabled)
-
-        updates = web_ui._persona_selected_updates(
-            "karl", persona, "Hallo {persona_name} — {model_name}", "Tippe hier"
-        )
-
-        assert _named(updates)["read_aloud_btn"]["visible"] is enabled
 
 
 # ---- Stream-Steuerung: Stop + Regenerate (#35) -------------------------------
@@ -1242,29 +1175,48 @@ def test_stop_clears_the_switch_so_the_next_stream_runs():
 
 def test_stale_generator_ignores_a_newer_streams_stop_switch():
     """Ein alter Generator darf nicht auf den Kill-Switch des neuen reagieren."""
-    web_ui = _create_web_ui()
     session = SessionContext()
-    old_stop = web_ui.chat._arm_stream_stop(session)
-    new_stop = web_ui.chat._arm_stream_stop(session)
+    old_stop = session.arm_stream_stop()
+    new_stop = session.arm_stream_stop()
 
     old_stop.set()
-    assert web_ui.chat._stop_requested(session, old_stop) is False
+    assert session.stop_requested(old_stop) is False
     new_stop.set()
-    assert web_ui.chat._stop_requested(session, new_stop) is True
+    assert session.stop_requested(new_stop) is True
+
+
+def _controls(updates) -> dict:
+    return dict(zip(STREAM_CONTROL_KEYS, updates, strict=True))
 
 
 def test_streaming_button_updates_swap_send_and_stop():
     web_ui = _create_web_ui()
+    web_ui.chat.read_aloud = True
 
-    send, stop, regenerate = web_ui.chat.streaming_button_updates(streaming=True)
-    assert send["visible"] is False
-    assert stop["visible"] is True
-    assert regenerate["interactive"] is False
+    running = _controls(web_ui.chat.streaming_button_updates())
+    assert running["send_btn"]["visible"] is False
+    assert running["stop_btn"]["visible"] is True
+    # Die Knöpfe zur vorigen Antwort bleiben stehen, ruhen aber.
+    for key in ("regenerate_btn", "read_aloud_btn"):
+        assert running[key] == gr.update(interactive=False), key
 
-    send, stop, regenerate = web_ui.chat.streaming_button_updates(streaming=False)
-    assert send["visible"] is True
-    assert stop["visible"] is False
-    assert regenerate["interactive"] is True
+    idle = _controls(web_ui.chat.idle_button_updates(_TURN))
+    assert idle["send_btn"]["visible"] is True
+    assert idle["stop_btn"]["visible"] is False
+    for key in ("regenerate_btn", "read_aloud_btn"):
+        assert idle[key] == gr.update(visible=True, interactive=True), key
+
+
+def test_a_turn_without_an_answer_offers_no_answer_buttons():
+    """Enter im leeren Feld läuft durch denselben Weg, liefert aber nichts."""
+    web_ui = _create_web_ui()
+    web_ui.chat.read_aloud = True
+
+    idle = _controls(web_ui.chat.idle_button_updates(None))
+
+    assert idle["send_btn"]["visible"] is True
+    assert idle["regenerate_btn"]["visible"] is False
+    assert idle["read_aloud_btn"]["visible"] is False
 
 
 def test_stream_controls_flip_buttons_on_the_first_yield():
@@ -1320,6 +1272,34 @@ def test_stream_controls_repeat_real_values_in_the_final_yield():
         {"role": "assistant", "content": "fertig"},
     ]
     assert outputs[-1][2] is final_state
+
+
+def test_the_final_yield_carries_the_whole_state():
+    """Status und Quellen müssen im Schluss-Yield noch einmal ganz dastehen.
+
+    Gradio nimmt beim Ausliefern den `value` aus dem Update heraus (hier
+    nachgestellt), und der Browser verschluckt eines von zwei Updates, die im
+    selben Moment ankommen: die Statuszeile blieb dann leer.
+    """
+    web_ui = _create_web_ui()
+
+    def _fake_stream():
+        sources = (gr.update(visible=True), gr.update(value="Quelle"))
+        yield None, [], [], *sources, gr.update()
+        yield None, [], _TURN, gr.update(), gr.update(), gr.update(value="3 %")
+
+    out: dict = {}
+    for updates in web_ui.chat.with_controls(_fake_stream()):
+        keys = (*STREAM_OUTPUT_KEYS, *STREAM_CONTROL_KEYS)
+        out = dict(zip(keys, updates, strict=True))
+        delivered = {key: dict(x) for key, x in out.items() if isinstance(x, dict)}
+        for update in updates:
+            if isinstance(update, dict):
+                update.pop("value", None)
+
+    assert delivered["status_md"]["value"] == "3 %"
+    assert delivered["sources_accordion"]["visible"] is True
+    assert delivered["sources_md"]["value"] == "Quelle"
 
 
 def test_stream_controls_pass_through_an_empty_stream():
@@ -1427,44 +1407,11 @@ def test_reset_sets_the_stream_kill_switch():
     """cancels allein reicht nicht — der Reset muss die Backend-Arbeit stoppen."""
     web_ui = _create_web_ui()
     session = SessionContext()
-    stop = web_ui.chat._arm_stream_stop(session)
+    stop = session.arm_stream_stop()
 
     web_ui._on_reset_to_start(session)
 
     assert stop.is_set()
-
-
-def test_persona_selection_shows_regenerate_but_not_stop():
-    web_ui = _create_web_ui()
-    web_ui.cfg.core = {"model_name": "m"}
-    web_ui.cfg.ensemble = "test"
-
-    updates = web_ui._persona_selected_updates(
-        "karl", {"name": "Karl", "description": "d"}, "Hallo {persona_name}", "Tippe"
-    )
-    stop_index = PERSONA_OUTPUT_KEYS.index("stop_btn")
-    regenerate_index = PERSONA_OUTPUT_KEYS.index("regenerate_btn")
-
-    assert updates[stop_index]["visible"] is False
-    assert updates[regenerate_index]["visible"] is True
-
-
-def test_self_talk_stream_stops_between_turns():
-    web_ui = _create_web_ui()
-    session = SessionContext()
-    runner = Mock()
-    turns = [("A", "erste", False, None), ("B", "zweite", False, None)]
-    runner.run_turn.side_effect = turns
-    session.self_talk_runner = runner
-
-    generator = web_ui._run_self_talk_stream(session, [], [])
-    with patch("yulyen_ai.ui.webui_chat.time.monotonic", return_value=1000.0):
-        next(generator)  # erster Turn läuft
-        web_ui.chat.on_stop_stream(session)
-        list(generator)
-
-    # Der laufende Turn wird fertig, ein weiterer startet nicht mehr.
-    assert runner.run_turn.call_count == 1
 
 
 # ---- Wiki-Quellen (#32) -----------------------------------------------------
@@ -1801,7 +1748,7 @@ def test_guest_start_opens_the_chat_without_an_image():
 
     updates = web_ui._on_start_guest(session, "Pirat", "Du bist ein Pirat.", 0.7, "")
 
-    assert updates[PERSONA_OUTPUT_KEYS.index("chatbot")]["visible"] is True
+    assert updates[PERSONA_OUTPUT_KEYS.index("chat_group")]["visible"] is True
     focus_img = updates[PERSONA_OUTPUT_KEYS.index("focus_img")]
     assert focus_img["value"] is None
     assert focus_img["visible"] is False
@@ -1832,6 +1779,11 @@ def test_show_guest_opens_the_form_and_leaves_the_grid():
 
 
 # ---- Verlauf auf der Ablage (#25 auf #54) ----------------------------------
+
+
+def _history(updates) -> dict:
+    """Die Ausgaben innerhalb der Verlauf-Seite nach Namen."""
+    return dict(zip(HISTORY_OUTPUT_KEYS, updates, strict=True))
 
 
 def _history_web_ui(tmp_path):
@@ -1887,7 +1839,8 @@ def test_no_history_handler_touches_a_foreign_conversation(tmp_path):
     persona_info = {"leah": {"name": "LEAH", "description": "warm"}}
 
     # 1) Vorschau
-    assert "privates" not in web_ui._on_history_selected(fremd, "bob")["value"]
+    preview = _history(web_ui._on_history_selected(fremd, "bob"))["history_preview"]
+    assert "privates" not in preview["value"]
     # 2) Öffnen/Fortsetzen
     updates = web_ui._on_history_open(session, fremd, "bob", persona_info, "Tippe")
     assert updates[PERSONA_OUTPUT_KEYS.index("history_status")]["visible"] is True
@@ -1895,14 +1848,13 @@ def test_no_history_handler_touches_a_foreign_conversation(tmp_path):
     # 3) Export
     assert web_ui._on_history_export(session, fremd, "bob")["visible"] is False
     # 4) Löschen — der einzige unwiderrufliche Weg
-    _pick, _prev, status, _file, _confirm = web_ui._on_history_delete(
-        fremd, True, "bob"
-    )
+    status = _history(web_ui._on_history_delete(fremd, "bob"))["history_status"]
     assert status["value"] == web_ui._t("history_not_found")
     assert store.load(fremd) is not None, "bob hat alices Gespräch gelöscht"
 
     # Gegenprobe: für alice funktioniert alles unverändert.
-    assert "privates" in web_ui._on_history_selected(fremd, "alice")["value"]
+    preview = _history(web_ui._on_history_selected(fremd, "alice"))["history_preview"]
+    assert "privates" in preview["value"]
     assert web_ui._on_history_export(session, fremd, "alice")["visible"] is True
 
 
@@ -1931,10 +1883,40 @@ def test_history_preview_renders_both_roles(tmp_path):
     web_ui, store = _history_web_ui(tmp_path)
     cid = _fill(store, question="Frage?")
 
-    preview = web_ui._on_history_selected(cid, "local")["value"]
+    out = _history(web_ui._on_history_selected(cid, "local"))
+    preview = out["history_preview"]["value"]
 
     assert "Frage?" in preview and "Antwort" in preview
     assert "LEAH" in preview
+
+
+def test_the_history_buttons_wake_up_with_a_selection(tmp_path):
+    """Ohne Auswahl meldete „Öffnen": „Dieses Gespräch gibt es nicht (mehr)"."""
+    web_ui, store = _history_web_ui(tmp_path)
+    cid = _fill(store)
+    buttons = ("history_open_btn", "history_export_btn", "history_delete_btn")
+
+    shown = _named(web_ui._on_show_history(SessionContext(), "local"))
+    assert [shown[key]["interactive"] for key in buttons] == [False] * 3
+
+    chosen = _history(web_ui._on_history_selected(cid, "local"))
+    assert [chosen[key]["interactive"] for key in buttons] == [True] * 3
+
+    # Eine neue Suche leert die Auswahl — und mit ihr Knöpfe und Rückfrage.
+    searched = _history(web_ui._on_history_search("", "local"))
+    assert [searched[key]["interactive"] for key in buttons] == [False] * 3
+    assert searched["history_confirm_row"]["visible"] is False
+
+
+def test_a_new_selection_withdraws_the_delete_question(tmp_path):
+    """Das „Ja" gilt nur für das Gespräch, nach dem gefragt wurde."""
+    web_ui, store = _history_web_ui(tmp_path)
+
+    out = _history(web_ui._on_history_selected(_fill(store), "local"))
+
+    assert out["history_confirm_row"]["visible"] is False
+    # Auch der Export des vorigen Gesprächs passt nicht mehr zur Auswahl.
+    assert out["history_file"]["visible"] is False
 
 
 def test_history_open_makes_the_conversation_continuable(tmp_path):
@@ -1945,7 +1927,7 @@ def test_history_open_makes_the_conversation_continuable(tmp_path):
 
     updates = web_ui._on_history_open(session, cid, "local", persona_info, "Tippe")
 
-    assert updates[PERSONA_OUTPUT_KEYS.index("chatbot")]["visible"] is True
+    assert updates[PERSONA_OUTPUT_KEYS.index("chat_group")]["visible"] is True
     # Ohne die Gesprächs-ID würde das fortgesetzte Gespräch ins Leere schreiben.
     assert updates[PERSONA_OUTPUT_KEYS.index("conversation_state")] == cid
     assert updates[PERSONA_OUTPUT_KEYS.index("history_state")][0]["content"] == "Frage?"
@@ -1967,6 +1949,10 @@ def test_history_open_of_a_gone_persona_stays_readable(tmp_path):
     assert updates[PERSONA_OUTPUT_KEYS.index("history_group")]["visible"] is True
     assert updates[PERSONA_OUTPUT_KEYS.index("history_status")]["visible"] is True
     assert "Antwort" in updates[PERSONA_OUTPUT_KEYS.index("history_preview")]["value"]
+    # Auswahl und Liste bleiben — vorher stand die Meldung über leeren Feldern.
+    pick = _named(updates)["history_pick"]
+    assert pick["value"] == cid
+    assert [value for _label, value in pick["choices"]] == [cid]
     assert session.bot is None
 
 
@@ -1995,28 +1981,13 @@ def test_history_delete_removes_it_from_the_list(tmp_path):
     web_ui, store = _history_web_ui(tmp_path)
     cid = _fill(store)
 
-    pick, preview, status, _file, confirm = web_ui._on_history_delete(
-        cid, True, "local"
-    )
+    out = _history(web_ui._on_history_delete(cid, "local"))
 
-    assert pick["choices"] == []
-    assert preview["value"] == ""
-    assert status["visible"] is True
-    assert confirm["value"] is False  # Häkchen zurückgesetzt
+    assert out["history_pick"]["choices"] == []
+    assert out["history_preview"]["value"] == ""
+    assert out["history_status"]["visible"] is True
+    assert out["history_confirm_row"]["visible"] is False
     assert store.load(cid) is None
-
-
-def test_history_delete_needs_confirmation(tmp_path):
-    """Löschen ist endgültig — ein Fehlklick darf nichts vernichten."""
-    web_ui, store = _history_web_ui(tmp_path)
-    cid = _fill(store)
-
-    _pick, _preview, status, _file, _confirm = web_ui._on_history_delete(
-        cid, False, "local"
-    )
-
-    assert status["visible"] is True
-    assert store.load(cid) is not None
 
 
 # ---- Ein Gespräch bleibt eines (#54) ---------------------------------------
@@ -2049,7 +2020,6 @@ def test_persona_selection_opens_exactly_one_conversation(tmp_path):
         "yulyen",
         key="leah",
         persona_info={"leah": {"name": "LEAH", "description": "d"}},
-        greeting_template="Hallo {persona_name}",
         input_placeholder="Tippe",
     )
 
@@ -2103,13 +2073,13 @@ def test_a_stop_in_one_session_leaves_the_other_stream_running():
     """Der Kill-Switch ist sitzungsweit — sonst stoppt ein Klick alle Browser."""
     web_ui = _create_web_ui()
     a, b = SessionContext(), SessionContext()
-    stop_a = web_ui.chat._arm_stream_stop(a)
-    stop_b = web_ui.chat._arm_stream_stop(b)
+    stop_a = a.arm_stream_stop()
+    stop_b = b.arm_stream_stop()
 
     web_ui.chat.on_stop_stream(a)
 
-    assert web_ui.chat._stop_requested(a, stop_a) is True
-    assert web_ui.chat._stop_requested(b, stop_b) is False
+    assert a.stop_requested(stop_a) is True
+    assert b.stop_requested(stop_b) is False
 
 
 def test_reset_in_one_session_does_not_clear_the_other():
@@ -2489,12 +2459,13 @@ def test_the_history_search_narrows_the_dropdown_to_the_hits():
     web_ui.factory.get_store.return_value = store
     store.search.return_value = [_search_hit(), _search_hit("c2", "PETER")]
 
-    pick, preview, status = web_ui._on_history_search("Kiwix", "yulyen")
+    out = _history(web_ui._on_history_search("Kiwix", "yulyen"))
 
+    pick = out["history_pick"]
     assert [value for _label, value in pick["choices"]] == ["c1", "c2"]
     assert pick["value"] is None
-    assert preview["value"] == ""
-    assert status["visible"] is False
+    assert out["history_preview"]["value"] == ""
+    assert out["history_status"]["visible"] is False
 
 
 def test_the_history_search_always_passes_the_user():
@@ -2515,9 +2486,9 @@ def test_one_conversation_appears_once_even_with_several_hits():
     web_ui.factory.get_store.return_value = store
     store.search.return_value = [_search_hit(), _search_hit(), _search_hit()]
 
-    pick, _preview, _status = web_ui._on_history_search("Kiwix", "yulyen")
+    out = _history(web_ui._on_history_search("Kiwix", "yulyen"))
 
-    assert len(pick["choices"]) == 1
+    assert len(out["history_pick"]["choices"]) == 1
 
 
 def test_an_empty_search_shows_the_whole_list_again():
@@ -2537,6 +2508,6 @@ def test_a_search_without_hits_says_so():
     store = store_double()
     web_ui.factory.get_store.return_value = store
 
-    _pick, _preview, status = web_ui._on_history_search("Rhabarber", "yulyen")
+    out = _history(web_ui._on_history_search("Rhabarber", "yulyen"))
 
-    assert status["visible"] is True
+    assert out["history_status"]["visible"] is True

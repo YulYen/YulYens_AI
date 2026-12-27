@@ -67,6 +67,9 @@ def _slow_stream(self, model_name, messages, options=None, keep_alive=600):
         if message.get("role") == "user":
             user_input = message.get("content", "") or ""
             break
+    if "endegelaende" in str(messages):
+        # Der AI-Dialog: nie ein Schlusswort, er läuft bis zum Stop.
+        user_input = "noch ein Gedanke"
     for word in f"ECHO: {user_input}".split(" "):
         time.sleep(0.12)
         yield {"message": {"content": word + " "}}
@@ -279,8 +282,93 @@ def test_the_status_line_reports_context_and_speed_after_an_answer(page):
     # `.chat-status` sitzt sowohl am Gradio-Block als auch am Markdown darin —
     # ohne `.prose` wäre das ein strict-mode-Treffer auf zwei Elemente.
     status = page.locator(".prose.chat-status")
-    expect(status).to_contain_text("Token", timeout=30_000)
+    expect(status).to_contain_text("Kontext", timeout=30_000)
     expect(status).to_contain_text("Tok/s")
+    # Die genauen Zahlen stehen im Tooltip — Gradio säubert Markdown-HTML, das
+    # `title` muss das überleben.
+    expect(status.locator("[title*='Token']")).to_have_count(1)
+
+
+@pytest.mark.parametrize("size", [(1280, 860), (390, 844)], ids=["desktop", "handy"])
+def test_the_input_is_on_screen_without_scrolling(browser, live_app, size):
+    """Porträt, Begrüßung und fester Chat schoben sie früher unter den Rand."""
+    width, height = size
+    context = browser.new_context(
+        locale="en-US", viewport={"width": width, "height": height}
+    )
+    try:
+        page = context.new_page()
+        page.goto(live_app.url, wait_until="domcontentloaded")
+        _pick_persona(page)
+        expect(page.get_by_placeholder("Schreibe…")).to_be_in_viewport(ratio=1)
+        _ask(page, "Passt das")
+        expect(page.get_by_role("button", name="Nochmal")).to_be_visible(timeout=30_000)
+
+        # Die klebende Eingabezeile allein bewiese nichts: ohne passende
+        # Chat-Höhe läge sie über den Knöpfen darüber. Also: nichts zu scrollen.
+        assert page.evaluate("document.documentElement.scrollHeight") <= height
+        expect(page.get_by_placeholder("Schreibe…")).to_be_in_viewport(ratio=1)
+        expect(page.get_by_role("button", name="Senden")).to_be_in_viewport(ratio=1)
+        assert page.evaluate("document.documentElement.scrollWidth") <= width
+
+        # Auch eine lange Eingabe wächst nicht aus dem Bild: das Feld wird
+        # innen gescrollt, und die Zeile klebt am unteren Rand.
+        page.get_by_placeholder("Schreibe…").fill("Eine sehr lange Frage. " * 40)
+        expect(page.get_by_placeholder("Schreibe…")).to_be_in_viewport(ratio=1)
+    finally:
+        context.close()
+
+
+def test_there_is_no_trash_can_over_the_chat(page):
+    """Gradios „Chat leeren" leert nur die Anzeige, das Modell weiß noch alles.
+
+    Abschalten lässt sich der Knopf nicht, das CSS blendet ihn aus — und ein
+    Gradio-Sprung kann die Klasse umbenennen. Deshalb wird im Browser geprüft.
+    """
+    _pick_persona(page)
+    _ask(page, "Merk dir das")
+    expect(page.get_by_text("ECHO: Merk dir das")).to_be_visible(timeout=30_000)
+
+    expect(page.get_by_role("button", name=re.compile("clear", re.I))).to_have_count(0)
+    # Das Kopieren an der Antwort bleibt.
+    expect(
+        page.get_by_role("button", name=re.compile("copy", re.I)).first
+    ).to_be_visible()
+
+
+# ---- AI-Dialog -------------------------------------------------------------
+
+
+def _choose(page, label, option):
+    page.get_by_label(label, exact=True).click()
+    page.get_by_role("option", name=option).first.click()
+
+
+def test_a_dialog_can_be_stopped_and_stays_readable(page):
+    """Er läuft ohne Obergrenze — also muss Anhalten gehen, ohne ihn zu verlieren."""
+    page.get_by_role("button", name="Paar auswählen").click()
+    _choose(page, "Persona A", "LEAH")
+    _choose(page, "Persona B", "PETER")
+    page.get_by_label("Start-Prompt").fill("Plant ein Picknick")
+    page.get_by_role("button", name="Dialog starten").click()
+
+    bubbles = page.locator(".chat [data-testid='bot']")
+    expect(bubbles.nth(2)).to_contain_text("LEAH", timeout=30_000)
+    expect(bubbles.nth(1)).to_contain_text("PETER")
+    expect(page.get_by_role("button", name="Dialog starten")).not_to_be_visible()
+
+    page.get_by_role("button", name="Stop").click()
+
+    expect(page.get_by_text("Dialog angehalten.")).to_be_visible(timeout=10_000)
+    expect(page.get_by_role("button", name="Stop")).not_to_be_visible()
+    expect(bubbles.first).to_contain_text("noch ein Gedanke")
+    # Es kommt wirklich nichts mehr nach.
+    before = bubbles.count()
+    page.wait_for_timeout(1_500)
+    assert bubbles.count() == before
+
+    page.get_by_role("button", name="Neuer Dialog").click()
+    expect(page.get_by_label("Start-Prompt")).to_have_value("Plant ein Picknick")
 
 
 # ---- Theme (#69) ----------------------------------------------------------
@@ -431,7 +519,7 @@ def test_ask_all_streams_an_answer_from_every_persona(page):
     Frontend — in-process steht am Ende nur ein Tupel aus `gr.update`.
     """
     page.get_by_role("button", name="Frage stellen", exact=False).first.click()
-    question = page.get_by_placeholder("Stelle eine Frage an alle Personas …")
+    question = page.get_by_placeholder("Deine Frage an alle …")
     expect(question).to_be_visible(timeout=15_000)
 
     question.fill("Was meint ihr")
@@ -487,7 +575,7 @@ def test_a_conversation_can_be_reopened_and_continued_from_the_history(
         _ask(page, "Merke dir das")
         expect(page.get_by_text("ECHO: Merke dir das")).to_be_visible(timeout=30_000)
 
-        page.get_by_role("button", name="Neue Unterhaltung", exact=False).first.click()
+        page.get_by_role("button", name="Zur Auswahl").click()
         _open_history(page)
         page.get_by_label("Gespräch").click()
         page.get_by_role("option", name=re.compile("Merke dir das")).first.click()
@@ -523,7 +611,7 @@ def test_the_history_export_delivers_a_markdown_file(browser, recording_app):
         _ask(page, "Sichere mich")
         expect(page.get_by_text("ECHO: Sichere mich")).to_be_visible(timeout=30_000)
 
-        page.get_by_role("button", name="Neue Unterhaltung", exact=False).first.click()
+        page.get_by_role("button", name="Zur Auswahl").click()
         _open_history(page)
         page.get_by_label("Gespräch").click()
         page.get_by_role("option", name=re.compile("Sichere mich")).first.click()
@@ -536,6 +624,38 @@ def test_the_history_export_delivers_a_markdown_file(browser, recording_app):
             link.click()
         assert info.value.suggested_filename.endswith(".md")
         assert "ECHO: Sichere mich" in Path(info.value.path()).read_text("utf-8")
+
+
+def test_deleting_asks_first_and_only_for_the_chosen_conversation(
+    browser, recording_app
+):
+    with _open_page(browser, recording_app.url) as page:
+        _pick_persona(page)
+        _ask(page, "Lösch mich")
+        expect(page.get_by_text("ECHO: Lösch mich")).to_be_visible(timeout=30_000)
+        page.get_by_role("button", name="Zur Auswahl").click()
+        _open_history(page)
+
+        delete = page.get_by_role("button", name="Löschen 🗑")
+        question = page.get_by_text("Dieses Gespräch endgültig löschen?")
+        expect(delete).to_be_disabled()
+        page.get_by_label("Gespräch").click()
+        page.get_by_role("option", name=re.compile("Lösch mich")).first.click()
+
+        delete.click()
+        expect(question).to_be_visible()
+        page.get_by_role("button", name="Abbrechen").click()
+        expect(question).not_to_be_visible()
+        expect(page.get_by_text("ECHO: Lösch mich")).to_be_visible()
+
+        delete.click()
+        page.get_by_role("button", name="Ja, löschen").click()
+        expect(page.get_by_text("Gespräch gelöscht.")).to_be_visible(timeout=15_000)
+        expect(delete).to_be_disabled()
+        page.get_by_label("Gespräch").click()
+        expect(page.get_by_role("option", name=re.compile("Lösch mich"))).to_have_count(
+            0
+        )
 
 
 # ---- Startseite (#68) ------------------------------------------------------

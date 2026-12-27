@@ -1,13 +1,25 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
+from collections.abc import Generator
 
 from colorama import Fore, Style
 
 from yulyen_ai.config.personas import get_all_persona_names
 from yulyen_ai.config.texts import Texts
+from yulyen_ai.core.context_utils import (
+    context_near_limit,
+    karl_prepare_quick_and_dirty,
+)
+from yulyen_ai.core.streaming_provider import LLM_ERROR_MESSAGE
 from yulyen_ai.ui.persona_chooser import prompt_persona_choice
+
+# Das Wort, mit dem eine Persona den Dialog beendet (siehe Leitplanke in den
+# Locales). Es ist ein Signal ans Programm, kein Text für den Leser.
+END_TOKEN = "_endegelaende_"
+_END_TOKEN_PATTERN = re.compile(r"[_*`]*endegelaende[_*`]*|_ende_\s*$")
 
 
 def _choose_persona(texts: Texts, prompt_key: str) -> str:
@@ -43,7 +55,26 @@ def is_end_of_self_talk(reply: str) -> bool:
     return "endegelaende" in stripped_reply or stripped_reply.endswith("_ende_")
 
 
+def without_end_token(reply: str) -> str:
+    """Die Antwort ohne das Schlusswort — auch, während es noch ankommt.
+
+    Beim Streamen steht am Ende erst `_en`, dann `_endege`. Ein solcher Anfang
+    bleibt ebenfalls weg, sonst blitzte das Wort kurz auf.
+    """
+    shown = _END_TOKEN_PATTERN.sub("", reply or "")
+    start = shown.rfind("_")
+    if start >= 0 and END_TOKEN.startswith(shown[start:]):
+        shown = shown[:start]
+    return shown.rstrip()
+
+
 class SelfTalkRunner:
+    """Zwei Personas im Wechsel. **Ohne Obergrenze**, das ist entschieden.
+
+    Der Dialog geht so lange, wie er braucht: er endet mit dem Schlusswort,
+    wenn das Modell nicht antwortet (`failed`) oder wenn der Nutzer anhält.
+    """
+
     def __init__(
         self,
         factory,
@@ -56,6 +87,8 @@ class SelfTalkRunner:
         self.persona_b = persona_b
         self.turn_a = True
         self.turn_index = 1
+        self.finished = False
+        self.failed = False
         # Self-Talk ist Orchester (#85): beide auf dem gemeinsamen Modell.
         self.streamer_a = factory.get_streamer_for_orchestra(persona_a)
         self.streamer_b = factory.get_streamer_for_orchestra(persona_b)
@@ -84,20 +117,52 @@ class SelfTalkRunner:
             return self.persona_a, self.streamer_a, self.history_a
         return self.persona_b, self.streamer_b, self.history_b
 
-    def run_turn(self, on_token=None) -> tuple[str, str, bool, int]:
+    @property
+    def speaker(self) -> str:
+        """Wer als Nächstes dran ist."""
+        return self.persona_a if self.turn_a else self.persona_b
+
+    @staticmethod
+    def _keep_task_in_context(history: list[dict[str, str]], streamer) -> None:
+        """Vor dem Kontextlimit kürzen, aber nie den Auftrag.
+
+        Die erste Nachricht trägt Aufgabe und Schlusswort. Ohne diesen Schritt
+        wirft das Backend bei einem langen Dialog genau sie als Erste hinaus —
+        und zwei Personas ohne Auftrag finden kein Ende mehr.
+        """
+        options = streamer.persona_options or {}
+        if context_near_limit(history, options):
+            history[1:] = karl_prepare_quick_and_dirty(
+                history[1:], int(options["num_ctx"])
+            )
+
+    def stream_turn(self) -> Generator[str, None, None]:
+        """Den nächsten Beitrag Token für Token.
+
+        In die Verläufe kommt nur ein **fertiger** Beitrag; wer den Generator
+        vorher schließt, bricht ihn ab. `speaker` vorher lesen — danach ist
+        schon der andere dran.
+        """
         persona_name, streamer, history = self._current_turn()
+        heard = history[-1]["content"]
+        self._keep_task_in_context(history, streamer)
         reply = ""
         t_start = time.time()
         first_token_time: float | None = None
         chunk_count = 0
 
-        for token in streamer.stream(messages=history):
-            if first_token_time is None:
-                first_token_time = time.time()
-            reply += token
-            chunk_count += 1
-            if on_token is not None:
-                on_token(persona_name, token)
+        tokens = streamer.stream(messages=history)
+        try:
+            for token in tokens:
+                if first_token_time is None:
+                    first_token_time = time.time()
+                reply += token
+                chunk_count += 1
+                yield token
+        finally:
+            close = getattr(tokens, "close", None)
+            if close is not None:
+                close()
 
         if self.turn_a:
             self.history_a.append({"role": "assistant", "content": reply})
@@ -125,13 +190,26 @@ class SelfTalkRunner:
                 "Self talk stream for %s produced no output chunks.", persona_name
             )
 
-        should_stop = is_end_of_self_talk(reply)
-        current_turn_index = self.turn_index
-        if not should_stop:
+        # Ohne Obergrenze liefe ein totes Backend sonst im Kreis, so schnell es
+        # kann. Der Fehler kann mitten im Beitrag kommen, deshalb `in`. Ein
+        # leerer Beitrag ist noch keiner, zwei hintereinander schon.
+        both_silent = not reply.strip() and not heard.strip()
+        self.failed = LLM_ERROR_MESSAGE in reply or both_silent
+        self.finished = self.failed or is_end_of_self_talk(reply)
+        if not self.finished:
             self.turn_a = not self.turn_a
             self.turn_index += 1
 
-        return persona_name, reply, should_stop, current_turn_index
+    def run_turn(self, on_token=None) -> tuple[str, str, bool, int]:
+        """Einen Beitrag am Stück — für das Terminal."""
+        persona_name = self.speaker
+        turn_index = self.turn_index
+        reply = ""
+        for token in self.stream_turn():
+            reply += token
+            if on_token is not None:
+                on_token(persona_name, token)
+        return persona_name, reply, self.finished, turn_index
 
 
 def run(factory, config, terminal_ui) -> None:
@@ -148,7 +226,7 @@ def run(factory, config, terminal_ui) -> None:
 
     try:
         while True:
-            active_persona = runner.persona_a if runner.turn_a else runner.persona_b
+            active_persona = runner.speaker
             logging.info(
                 "Self talk turn %d: persona=%s history_a=%d history_b=%d",
                 runner.turn_index,
