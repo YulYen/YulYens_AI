@@ -17,7 +17,6 @@ from types import SimpleNamespace
 import pytest
 
 from yulyen_ai.core.context_injection import (
-    conversation_only,
     is_compressed,
     prompt_only,
     recorded_turns,
@@ -141,15 +140,6 @@ def test_shrinking_marks_instead_of_dropping():
     assert [m["content"] for m in prompt_only(result)] == ["neu", "ja"]
     # Der Aufrufer behält seine Liste: markiert wird eine Kopie.
     assert not any(is_compressed(m) for m in history)
-
-
-def test_an_export_does_not_carry_the_marker():
-    """Die Datei ist das Gespräch — der Prompt-Zustand gehört nicht hinein."""
-    from yulyen_ai.core.context_injection import COMPRESSED_KEY
-
-    history = [{"role": "user", "content": "alt", COMPRESSED_KEY: True}]
-
-    assert conversation_only(history) == [{"role": "user", "content": "alt"}]
 
 
 def test_the_terminal_keeps_the_whole_conversation_too(tmp_path, monkeypatch):

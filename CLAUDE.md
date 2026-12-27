@@ -138,7 +138,7 @@ Versionen und Pins: `requirements.txt`,
 | `src/yulyen_ai/launch.py` | Einstieg, gestartet als `python -m yulyen_ai` (`--doctor`, `--list-ensembles`, `--version`) |
 | `src/yulyen_ai/core/` | LLM-Abstraktion, Streamer + Moderator, Orchestrator (Ask-All), Fazit, AppFactory, Kontext-Kanäle, Karl |
 | `src/yulyen_ai/config/` | Config-Singleton, Ensemble-Loader, pydantic-Schema, i18n |
-| `src/yulyen_ai/ui/` | WebUI (aufgeteilt in Layout/Format/Chat/Ask-All/Features/Events), Terminal, Sitzung, Verlauf, Self-Talk |
+| `src/yulyen_ai/ui/` | WebUI (aufgeteilt in Layout/Style/Format/Chat/Ask-All/Features/Events), Terminal, Sitzung, Verlauf, Self-Talk |
 | `src/yulyen_ai/api/` | FastAPI: OpenAI-kompatibles `/v1` (einziger Frage-Weg über HTTP), `/health`, `/healthz` |
 | `src/yulyen_ai/security/tinyguard.py` | BasicGuard: benannte Regeln für Eingang, Kontext und Ausgang |
 | `src/yulyen_ai/wiki/`, `src/yulyen_ai/rss/` | die zwei Kontextquellen |
@@ -267,8 +267,8 @@ meist ein Fehler, der genau so passiert ist — steht in der verlinkten Datei.
 - **Ohne Anmeldung zeichnet die WebUI nichts auf (#72)** — `NullStore`; die
   Verlauf-Karte hängt an `store.records` und kann `None` sein.
 - **Die WebUI setzt bei `load()`/`delete()`/`search()` immer `user`** — die
-  Auswahl im Dropdown ist keine Schranke. Fremd = nicht existent. Dasselbe
-  gilt für den Upload: Eigentümer ist die Sitzung, nie `meta.user` der Datei.
+  Auswahl im Dropdown ist keine Schranke. Fremd = nicht existent.
+  Auch bei einem Import wäre der Eigentümer die Sitzung, nie die Datei.
 - **Migrationen nur anhängen**, jeder Schritt in `BEGIN`/`COMMIT`. Ein
   optionaler Schritt (`_OPTIONAL_MIGRATIONS`, z. B. FTS5) hält die Kette an,
   statt die ganze Ablage zum `NullStore` zu machen.
@@ -297,6 +297,9 @@ meist ein Fehler, der genau so passiert ist — steht in der verlinkten Datei.
 - **`launch(js=…)` will einen Anweisungsblock, `click(js=…)` eine
   Pfeilfunktion** — die Verwechslung ist stumm. Ein Link ist ein Reload und
   damit eine neue Sitzung; alles rein Clientseitige gehört in `js=`.
+- **Die Startseite hat drei Ränge (#68):** Personas groß, Orchester als flache
+  Zeile, alles andere unter „Mehr". Die Akzentfarbe steht nur in
+  `ui/webui_style.py`; `theme=` wirkt nur an `launch()`.
 - Die Konsolenwarnung „Too many arguments provided for the endpoint" ist
   normal. `gr.Dataframe` nicht für live wachsende Ausgaben.
 - **Ein Modul bekommt eine Regel, nicht hundert Zeilen.** Keine delegierenden

@@ -19,7 +19,6 @@ sauber übersprungen, statt rot zu werden.
 from __future__ import annotations
 
 import glob
-import json
 import re
 import sys
 import threading
@@ -329,7 +328,7 @@ def test_without_a_login_there_is_no_history_card(page):
 
     Eine Karte über einem NullStore verspricht etwas, das sich nie füllt.
     """
-    expect(page.get_by_role("button", name="Verlauf", exact=False)).to_have_count(0)
+    expect(page.get_by_text("Frühere Gespräche", exact=False)).to_have_count(0)
 
 
 # ---- Keine Bewertungsdaumen (seit 4.0) -----------------------------------
@@ -359,54 +358,6 @@ def test_an_answer_carries_no_thumbs(page):
 # neuen Hauptversion sowohl an Pfadregeln als auch am Ausliefern haengen kann.
 # In-process sieht man davon nichts: dort steht am Ende nur ein `gr.update`
 # mit einem Pfad, und ob der Browser die Datei je bekommt, sagt es nicht.
-
-
-def _download_via(page, trigger):
-    """Klickt und gibt den Inhalt der Datei zurück, die der Browser bekommt."""
-    with page.expect_download(timeout=30_000) as info:
-        trigger()
-    target = Path(info.value.path())
-    return info.value.suggested_filename, target.read_bytes()
-
-
-def test_the_conversation_can_actually_be_downloaded_as_json(page):
-    """#54: der Austauschweg — verlustfrei zurückladbar, also echtes JSON."""
-    _pick_persona(page)
-    _ask(page, "Sichere mich")
-    expect(page.get_by_text("ECHO: Sichere mich")).to_be_visible(timeout=30_000)
-
-    page.get_by_role("button", name=re.compile("herunterladen", re.I)).first.click()
-    link = page.locator("a[download], .download-link a, a[href*='/file=']").first
-    expect(link).to_be_visible(timeout=30_000)
-
-    name, raw = _download_via(page, link.click)
-    assert name.endswith(".json")
-
-    payload = json.loads(raw.decode("utf-8"))
-    assert payload["meta"]["persona"]
-    texts = [m.get("content", "") for m in payload["messages"]]
-    assert any("Sichere mich" in t for t in texts)
-    assert any("ECHO: Sichere mich" in t for t in texts)
-
-
-def test_injected_context_never_leaves_through_the_download(page):
-    """#60: die Datei ist das Gespräch, nicht der Prompt.
-
-    Fremdtext (Wiki, RSS) gehört zum Prompt und darf im Austauschformat nicht
-    auftauchen — hier steht kein Fremdkontext an, geprüft wird deshalb die
-    Form: nur `user` und `assistant`, keine System-Nachrichten.
-    """
-    _pick_persona(page)
-    _ask(page, "Kurz")
-    expect(page.get_by_text("ECHO: Kurz")).to_be_visible(timeout=30_000)
-
-    page.get_by_role("button", name=re.compile("herunterladen", re.I)).first.click()
-    link = page.locator("a[download], .download-link a, a[href*='/file=']").first
-    expect(link).to_be_visible(timeout=30_000)
-    _name, raw = _download_via(page, link.click)
-
-    roles = {m.get("role") for m in json.loads(raw.decode("utf-8"))["messages"]}
-    assert roles <= {"user", "assistant"}, f"unerwartete Rollen im Export: {roles}"
 
 
 def test_read_aloud_delivers_a_playable_file(page):
@@ -479,7 +430,7 @@ def test_ask_all_streams_an_answer_from_every_persona(page):
     Yields ankommen und die Eingabe danach wieder frei ist, entscheidet das
     Frontend — in-process steht am Ende nur ein Tupel aus `gr.update`.
     """
-    page.get_by_role("button", name="Frage an alle", exact=False).first.click()
+    page.get_by_role("button", name="Frage stellen", exact=False).first.click()
     question = page.get_by_placeholder("Stelle eine Frage an alle Personas …")
     expect(question).to_be_visible(timeout=15_000)
 
@@ -513,6 +464,12 @@ def recording_app(tmp_path_factory):
         yield app
 
 
+def _open_history(page):
+    page.locator(".compact-card").filter(has_text="Verlauf").get_by_role(
+        "button", name="Öffnen", exact=True
+    ).first.click()
+
+
 def test_a_conversation_can_be_reopened_and_continued_from_the_history(
     browser, recording_app
 ):
@@ -531,12 +488,13 @@ def test_a_conversation_can_be_reopened_and_continued_from_the_history(
         expect(page.get_by_text("ECHO: Merke dir das")).to_be_visible(timeout=30_000)
 
         page.get_by_role("button", name="Neue Unterhaltung", exact=False).first.click()
-        page.get_by_role("button", name="Verlauf", exact=False).first.click()
+        _open_history(page)
         page.get_by_label("Gespräch").click()
         page.get_by_role("option", name=re.compile("Merke dir das")).first.click()
-        page.get_by_role("button", name="Öffnen", exact=False).first.click()
+        page.get_by_role("button", name="Öffnen ▶").click()
 
         expect(page.get_by_text("ECHO: Merke dir das")).to_be_visible(timeout=15_000)
+        expect(page.get_by_role("button", name="Nochmal", exact=False)).to_be_visible()
         _ask(page, "Und weiter")
         expect(page.get_by_text("ECHO: Und weiter")).to_be_visible(timeout=30_000)
 
@@ -552,3 +510,67 @@ def test_a_conversation_can_be_reopened_and_continued_from_the_history(
         "Und weiter",
         "ECHO: Und weiter",
     ]
+
+
+def test_the_history_export_delivers_a_markdown_file(browser, recording_app):
+    """Der einzige Weg, ein Gespräch als Datei mitzunehmen (JSON ging mit 4.0).
+
+    In-process steht am Ende nur ein `gr.update` mit einem Pfad — ob Gradio die
+    Datei aus dem Temp-Verzeichnis wirklich ausliefert, sieht man nur hier.
+    """
+    with _open_page(browser, recording_app.url) as page:
+        _pick_persona(page)
+        _ask(page, "Sichere mich")
+        expect(page.get_by_text("ECHO: Sichere mich")).to_be_visible(timeout=30_000)
+
+        page.get_by_role("button", name="Neue Unterhaltung", exact=False).first.click()
+        _open_history(page)
+        page.get_by_label("Gespräch").click()
+        page.get_by_role("option", name=re.compile("Sichere mich")).first.click()
+        expect(page.get_by_text("ECHO: Sichere mich")).to_be_visible(timeout=15_000)
+        page.get_by_role("button", name="Als Markdown", exact=False).click()
+
+        link = page.locator("a[download], .download-link a, a[href*='/file=']").first
+        expect(link).to_be_visible(timeout=30_000)
+        with page.expect_download(timeout=30_000) as info:
+            link.click()
+        assert info.value.suggested_filename.endswith(".md")
+        assert "ECHO: Sichere mich" in Path(info.value.path()).read_text("utf-8")
+
+
+# ---- Startseite (#68) ------------------------------------------------------
+
+
+def test_on_a_phone_the_personas_stand_in_pairs(browser, live_app):
+    """Zu zweit nebeneinander, ohne dass die Seite seitlich scrollt."""
+    context = browser.new_context(
+        locale="en-US", viewport={"width": 390, "height": 844}
+    )
+    try:
+        page = context.new_page()
+        page.goto(live_app.url, wait_until="domcontentloaded")
+        boxes = []
+        for name in ("LEAH", "DORIS", "PETER"):
+            button = page.get_by_role("button", name=f"{name} wählen")
+            expect(button).to_be_visible(timeout=30_000)
+            boxes.append(button.bounding_box())
+        leah, doris, peter = boxes
+        assert leah["y"] == pytest.approx(doris["y"], abs=2)
+        assert peter["y"] > leah["y"] + 50
+        assert page.evaluate("document.documentElement.scrollWidth") <= 390
+    finally:
+        context.close()
+
+
+def test_more_unfolds_the_guest_and_the_model_choice(browser, live_app):
+    """Zugeklappt heißt nicht versteckt: ein Klick auf „Mehr" holt beides."""
+    with _open_page(browser, live_app.url) as page:
+        guest = page.get_by_role("button", name="Gast anlegen")
+        more = page.get_by_role("button", name=re.compile("^Mehr"))
+        expect(more).to_be_visible(timeout=30_000)
+        expect(guest).not_to_be_visible()
+
+        more.click()
+
+        expect(guest).to_be_visible()
+        expect(page.get_by_label("Modell", exact=True)).to_be_visible()

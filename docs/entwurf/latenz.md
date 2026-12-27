@@ -212,6 +212,6 @@ Best-effort-Grenze und keine Regression.
 **Aufgezeichnet wird, was der Moderator freigibt** — nicht der rohe Token.
 Vorher sammelte `stream()` die Rohtokens, und bei `pii_protection: true` stand
 im Store und im JSONL-Mitschnitt die unmaskierte Fassung, während der
-Bildschirm maskiert war. Über Verlauf, Markdown-Export und JSON-Download kam
+Bildschirm maskiert war. Über Verlauf und Export kam
 sie vollständig wieder heraus — die Maskierung war Bildschirmschoner statt
 Datenschutz.

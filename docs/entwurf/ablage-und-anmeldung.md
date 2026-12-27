@@ -45,17 +45,21 @@ einer bestehenden Ablage noch liegen.
 - **Self-Talk** erzeugt ein Artefakt, kein Nutzergespräch: zwei Personas reden
   miteinander, der Nutzer gibt nur den Startprompt.
 
-**Der Datei-Im-/Export bleibt, ist aber abschaltbar** (`storage.file_exchange`, Default an) — er ist etwas anderes als die Ablage. `conversation_io_terminal.py`
-(JSON hoch-/runterladen im WebUI, `/save` und Laden im Terminal) ist der
-*Austausch mit der Außenwelt*: sichern, auf einen anderen Rechner mitnehmen,
-weitergeben. Die Ablage ist das *eigene Gedächtnis der App*. Drei Wege, drei
-Zwecke:
+**Der JSON-Austausch ist weg (2026-12-27).** Download und Upload im WebUI,
+`/save` und Laden im Terminal, der Schalter `storage.file_exchange` — alles
+samt `conversation_io_terminal.py`. Yul benutzte ihn nicht, und auf der
+Startseite war der Upload der größte Block. Letzter Stand mit JSON: `765fd2a`.
+Der Preis ist bekannt: ohne Anmeldung gibt es keine Ablage (#72) und damit
+keinen eingebauten Weg mehr, ein Web-Gespräch als Datei zu sichern; Ask-All und
+Self-Talk hatten nie einen anderen. Es bleiben zwei Wege:
 
-| Weg | Format | wofür |
-|---|---|---|
-| Verlauf → Öffnen | — | eigenes Gespräch fortsetzen |
-| Verlauf → Als Markdown | Markdown | lesbar weitergeben (Einbahnstraße) |
-| „Konversation herunterladen" / Upload | JSON | Austausch, verlustfrei zurückladbar — abschaltbar über `storage.file_exchange`. Ein hochgeladenes Gespräch läuft als **eigener** Eintrag in der Ablage weiter (`app: web-import`); ohne das schriebe jeder Turn nach dem Laden ins Leere |
+| Weg | wofür |
+|---|---|
+| Verlauf → Öffnen | eigenes Gespräch fortsetzen |
+| Verlauf → Als Markdown | lesbar weitergeben (Einbahnstraße) |
+
+In einer alten Ablage können Einträge mit `app: web-import` stehen — einmal
+hochgeladene Gespräche. Sie sind normale Einträge und bleiben fortsetzbar.
 
 **Migrationen** über `PRAGMA user_version` plus die Liste `_MIGRATIONS`: neue
 Schritte nur **anhängen**, nie einen ausgelieferten Schritt ändern. Schritt 2 ist
@@ -178,7 +182,7 @@ der Prompt *und* das, was die Oberfläche in die Ablage spiegelt (`sync`
 ersetzt, #59). Karl und der heuristische Trim taten, was sie sollen — sie
 nahmen alte Turns aus dem Prompt —, und `sync` tat, was es soll: es brachte die
 Ablage auf den Stand der Liste. Zusammen löschten sie den Anfang jedes langen
-Gesprächs, in Verlauf, Suche, Markdown-Export und JSON-Download.
+Gesprächs, in Verlauf, Suche und Export.
 
 **Jetzt wird markiert statt gelöscht.** `shrink_history_for_context` legt die
 herausgenommenen Gesprächs-Turns mit `COMPRESSED_KEY` (`core/context_injection.py`)
@@ -189,7 +193,6 @@ trennen ihre Leser:
 |---|---|---|
 | `stream()`, Füllstand (`_token_stats`), Statuszeile | `prompt_only` | nein |
 | Ablage (`sync`) | `recorded_turns` | ja |
-| JSON-Download, `/save`, Markdown | `conversation_only` | ja, ohne Markierung |
 
 Verworfen wurden zwei Alternativen. Ein zweites Feld an der Sitzung („was
 schon archiviert ist") hätte an jedem Gesprächswechsel zurückgesetzt werden
@@ -212,15 +215,12 @@ der Ablage", `recorded_turns`. Wer neben `sync` eine zweite Zählung über den
 Verlauf baut, nimmt dieselbe Funktion — zwei Zählregeln liefen schon einmal um
 einen Platz pro Wiki-Treffer auseinander.
 
-### Ein hochgeladenes Gespräch gehört dem, der es hochlädt (#87)
+### Der Eigentümer kommt aus der Sitzung, nie aus dem Inhalt (#87)
 
-`_on_load_conversation` nahm den Eigentümer aus `meta.user` der JSON-Datei. Das
-ist ein Feld, das der Browser schickt — dieselbe Sorte Wert wie die ID aus dem
-Dropdown, die schon einmal keine Schranke war. Mit Anmeldung legte eine
-präparierte Datei ein Gespräch in den Verlauf eines anderen Nutzers; ohne böse
-Absicht reichte eine alte Datei mit `user: local`, damit das eigene,
-fortgesetzte Gespräch im eigenen Verlauf fehlte. Der Handler bekommt jetzt
-`user_state` wie jeder Verlauf-Handler.
+Der JSON-Upload (bis 3.x) nahm den Eigentümer aus `meta.user` der Datei — ein
+Feld, das der Browser schickt. Eine präparierte Datei legte so ein Gespräch in
+den Verlauf eines anderen Nutzers. Den Upload gibt es nicht mehr, die Regel
+gilt für jeden künftigen Import: `user_state`, wie bei jedem Verlauf-Handler.
 
 ### Anmeldung (#53): eine Naht, kein Sicherheitsprodukt
 `src/yulyen_ai/auth/provider.py` beantwortet „wer bedient die UI". Drei Provider über

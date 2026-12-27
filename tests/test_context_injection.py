@@ -23,14 +23,11 @@ import pytest
 from yulyen_ai.config.config_singleton import Config
 from yulyen_ai.core.context_injection import (
     INJECTED_KEY,
-    conversation_only,
-    injected_message,
     is_injected,
 )
 from yulyen_ai.rss.feeds import RssCache, RssItem, inject_rss_context
 from yulyen_ai.security.tinyguard import BasicGuard
 from yulyen_ai.storage import SqliteStore
-from yulyen_ai.ui.conversation_io_terminal import load_conversation, save_conversation
 from yulyen_ai.wiki.lookup import WikiLookup, WikiSnippet, inject_wiki_context
 
 
@@ -135,51 +132,6 @@ def test_the_title_is_the_question_not_the_injected_article(store):
     store.sync(cid, history)
 
     assert store.list_conversations()[0].title == "Was ist Kiwix?"
-
-
-def test_the_json_export_carries_the_conversation_not_the_prompt(tmp_path):
-    """Die Datei geht aus dem Haus — Artikeltext hat darin nichts verloren.
-
-    Vor #60 rutschte er als ``system``-Nachricht mit hinaus; danach wäre er von
-    einer echten Frage des Nutzers nicht mehr zu unterscheiden.
-    """
-    meta = {
-        "created_at": "2026-08-02T10:00:00",
-        "model": "dummy",
-        "persona": "PETER",
-        "app": "terminal",
-    }
-    history: list = []
-    inject_wiki_context(history, [_snippet(text="Artikeltext aus der ZIM-Datei.")])
-    history.append({"role": "user", "content": "Was ist Kiwix?"})
-    history.append({"role": "assistant", "content": "Ein Offline-Reader."})
-
-    target = tmp_path / "conv.json"
-    save_conversation(str(target), meta, history)
-    _meta, messages = load_conversation(str(target))
-
-    assert "ZIM-Datei" not in target.read_text(encoding="utf-8")
-    assert [m for m in messages if m["role"] != "system"] == [
-        {"role": "user", "content": "Was ist Kiwix?"},
-        {"role": "assistant", "content": "Ein Offline-Reader."},
-    ]
-    # Das Guardrail ist unser eigener Satz und wandert weiterhin mit — es war
-    # schon vor #60 in der Datei und enthält weder Fremdtext noch Nutzerdaten.
-    # Bewusst nicht mitgefiltert: das wäre eine zweite, unabhängige Entscheidung
-    # über den Export (dann müsste auch geklärt werden, dass ein
-    # wieder-geladenes Gespräch die Guardrails nicht doppelt).
-    assert sum(1 for m in messages if m["role"] == "system") == 1
-
-
-def test_filtering_leaves_the_prompt_history_untouched():
-    """Der Filter kopiert. Sonst räumte ein Export die laufende History leer."""
-    history = [injected_message("Fremdtext", "wiki"), {"role": "user", "content": "Hi"}]
-
-    kept = conversation_only(history)
-    kept[0]["content"] = "verändert"
-
-    assert len(history) == 2
-    assert history[1] == {"role": "user", "content": "Hi"}
 
 
 # --- vergiftete Artikel erreichen den Prompt nicht (#60b) -----------------

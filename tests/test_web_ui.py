@@ -1,6 +1,5 @@
 """Tests for the WebUI-specific server configuration."""
 
-import json
 import logging
 import sys
 import threading
@@ -9,7 +8,7 @@ from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 
 import gradio as gr
 import pytest
@@ -97,6 +96,7 @@ def test_webui_start_server_uses_configured_host_and_port():
         server_port=9000,
         footer_links=["gradio", "settings"],
         js=None,
+        theme=ANY,
     )
 
 
@@ -795,16 +795,6 @@ def test_on_show_self_talk_returns_expected_output_count_and_enables_setup():
     out = _named(updates)
     assert out["self_talk_group"]["visible"] is True
     assert out["self_talk_start_btn"]["interactive"] is True
-
-
-def test_load_failure_updates_sets_load_status_slot():
-    web_ui = _create_web_ui()
-
-    updates = web_ui._load_failure_updates("load failed")
-
-    status = _named(updates)["load_status"]
-    assert status["value"] == "load failed"
-    assert status["visible"] is True
 
 
 def test_on_start_self_talk_clears_stale_runner_on_validation_error():
@@ -1727,37 +1717,6 @@ def test_stream_reply_publishes_the_status_only_at_the_end():
 # weil #25 und #24 sich darauf verlassen können sollen.
 
 
-def test_meta_carries_the_local_user_without_a_login():
-    web_ui = _create_web_ui()
-    web_ui.cfg.core = {"model_name": "m"}
-
-    assert web_ui._build_meta("LEAH")["user"] == "local"
-
-
-def test_meta_carries_the_session_user():
-    web_ui = _create_web_ui()
-    web_ui.cfg.core = {"model_name": "m"}
-
-    assert web_ui._build_meta("LEAH", user="yulyen")["user"] == "yulyen"
-
-
-def test_persona_selection_stamps_the_user_into_meta():
-    web_ui = _create_web_ui()
-    web_ui.cfg.core = {"model_name": "m"}
-    web_ui.cfg.ensemble = "test"
-
-    updates = web_ui._persona_selected_updates(
-        "karl",
-        {"name": "Karl", "description": "d"},
-        "Hallo {persona_name}",
-        "Tippe",
-        user="yulyen",
-    )
-
-    meta = updates[PERSONA_OUTPUT_KEYS.index("meta_state")]
-    assert meta["user"] == "yulyen"
-
-
 def test_page_load_reads_the_identity_from_the_request():
     web_ui = _create_web_ui(
         ui_config={
@@ -1860,18 +1819,6 @@ def test_guest_start_refuses_incomplete_forms(name, prompt):
     assert updates[PERSONA_OUTPUT_KEYS.index("guest_status")]["visible"] is True
     assert session.bot is None
     web_ui.factory.get_streamer_for_guest.assert_not_called()
-
-
-def test_guest_start_stamps_the_user_into_meta():
-    web_ui = _guest_web_ui()
-    session = SessionContext()
-
-    updates = web_ui._on_start_guest(
-        session, "Pirat", "Du bist ein Pirat.", 0.7, "yulyen"
-    )
-
-    assert updates[PERSONA_OUTPUT_KEYS.index("meta_state")]["user"] == "yulyen"
-    assert updates[PERSONA_OUTPUT_KEYS.index("meta_state")]["persona"] == "Pirat"
 
 
 def test_show_guest_opens_the_form_and_leaves_the_grid():
@@ -2002,6 +1949,8 @@ def test_history_open_makes_the_conversation_continuable(tmp_path):
     # Ohne die Gesprächs-ID würde das fortgesetzte Gespräch ins Leere schreiben.
     assert updates[PERSONA_OUTPUT_KEYS.index("conversation_state")] == cid
     assert updates[PERSONA_OUTPUT_KEYS.index("history_state")][0]["content"] == "Frage?"
+    # „Nochmal" gehört dazu: die letzte Antwort ist ja schon da.
+    assert updates[PERSONA_OUTPUT_KEYS.index("regenerate_btn")]["visible"] is True
     assert session.bot == "LEAH"
 
 
@@ -2109,47 +2058,6 @@ def test_persona_selection_opens_exactly_one_conversation(tmp_path):
     assert [ref.id for ref in store.list_conversations(user="yulyen")] == [
         conversation_id
     ]
-
-
-# ---- Datei-Austausch abschaltbar (#54) -------------------------------------
-
-
-def _exchange_web_ui(enabled):
-    web_ui = _create_web_ui()
-    web_ui.cfg.storage = {"file_exchange": enabled}
-    web_ui.features = replace(web_ui.features, file_exchange=enabled)
-    web_ui.cfg.core = {"model_name": "m"}
-    web_ui.cfg.ensemble = "classic"
-    return web_ui
-
-
-def test_download_button_follows_the_file_exchange_switch():
-    for enabled in (True, False):
-        web_ui = _exchange_web_ui(enabled)
-
-        updates = web_ui._persona_selected_updates(
-            "karl",
-            {"name": "Karl", "description": "d"},
-            "Hallo {persona_name}",
-            "Tippe",
-        )
-
-        download = updates[PERSONA_OUTPUT_KEYS.index("download_btn")]
-        assert download["visible"] is enabled
-
-
-def test_loaded_conversation_also_respects_the_switch():
-    web_ui = _exchange_web_ui(False)
-
-    updates = web_ui._conversation_loaded_updates(
-        "karl",
-        {"name": "Karl", "description": "d"},
-        {"persona": "Karl", "model": "m", "created_at": "x", "app": "web"},
-        [{"role": "user", "content": "Hallo"}],
-        "Tippe",
-    )
-
-    assert updates[PERSONA_OUTPUT_KEYS.index("download_btn")]["visible"] is False
 
 
 # ---- Zwei Browser, zwei Sitzungen -------------------------------------------
@@ -2303,42 +2211,40 @@ def test_a_guest_conversation_is_marked_in_the_store(tmp_path):
     web_ui, store = _history_web_ui(tmp_path)
     session = SessionContext()
 
-    web_ui._on_start_guest(session, "Pirat", "Du bist ein Pirat", 0.7, "local")
+    web_ui._on_start_guest(session, "Pirat", "Du bist ein Pirat", 0.7, "yulyen")
 
-    refs = store.list_conversations(user="local")
+    refs = store.list_conversations(user="yulyen")
     assert [ref.app for ref in refs] == [GUEST_APP]
 
 
 # ---- Temporäre Dateien (B3) -------------------------------------------------
 
 
-def test_each_download_replaces_the_previous_temp_file():
+def test_each_delivery_replaces_the_previous_temp_file():
     """Sie muss den Response überleben — also erst beim nächsten Mal weg."""
     web_ui = _create_web_ui()
     session = SessionContext()
-    meta = {"persona": "LEAH", "model": "m", "app": "web", "user": "local"}
 
-    first, _ = web_ui._on_download_conversation(session, [], meta)
-    second, _ = web_ui._on_download_conversation(session, [], meta)
+    first = web_ui._delivery_file(session, "export", ".md")
+    second = web_ui._delivery_file(session, "export", ".md")
 
-    assert not Path(first["value"]).exists()
-    assert Path(second["value"]).exists()
+    assert not first.exists()
+    assert second.exists()
     assert len(session.tmp_files) == 1
 
 
-def test_two_sessions_do_not_delete_each_others_downloads():
+def test_two_sessions_do_not_delete_each_others_files():
     web_ui = _create_web_ui()
     a, b = SessionContext(), SessionContext()
-    meta = {"persona": "LEAH", "model": "m", "app": "web", "user": "local"}
 
-    from_a, _ = web_ui._on_download_conversation(a, [], meta)
-    web_ui._on_download_conversation(b, [], meta)
+    from_a = web_ui._delivery_file(a, "export", ".md")
+    web_ui._delivery_file(b, "export", ".md")
 
-    assert Path(from_a["value"]).exists()
+    assert from_a.exists()
 
 
 def test_the_delivery_directory_is_registered_for_cleanup(monkeypatch):
-    """Ohne das lägen WAVs und JSONs bis zum Neustart des Rechners herum."""
+    """Ohne das lägen WAVs und Exporte bis zum Neustart des Rechners herum."""
     import shutil
 
     import yulyen_ai.ui.web_ui as module
@@ -2381,181 +2287,6 @@ def test_history_limit_falls_back_on_nonsense(tmp_path):
     _fill(store)
 
     assert len(web_ui._history.choices("local")) == 1
-
-
-# ---- Der Upload-Weg ist derselbe Weg (Review-Nachtrag) ----------------------
-# Die erste Fassung schloss nur den Verlauf. Über „Konversation herunterladen"
-# → Upload lief ein Gast weiter als die echte Persona — und dort sogar
-# *fortsetzbar*, also schlimmer als der Fall, der behoben war.
-
-
-def _uploaded(tmp_path, **meta_overrides) -> str:
-    meta = {
-        "persona": "Leah",
-        "model": "m",
-        "app": "web-guest",
-        "user": "local",
-        "created_at": "2026-07-31T10:00:00",
-    }
-    meta.update(meta_overrides)
-    path = tmp_path / "gespraech.json"
-    path.write_text(
-        json.dumps({"meta": meta, "messages": [{"role": "user", "content": "Hallo"}]}),
-        encoding="utf-8",
-    )
-    return str(path)
-
-
-def _load_web_ui():
-    web_ui = _web_ui_with_texts()
-    web_ui.cfg.core = {"model_name": "m"}
-    web_ui.cfg.ensemble = "classic"
-    return web_ui
-
-
-@pytest.mark.parametrize("app", ["web-guest", "web"], ids=["markiert", "altzeile"])
-def test_uploading_a_guest_conversation_does_not_continue_as_the_persona(tmp_path, app):
-    """Auch ohne Markierung fängt der exakte Namensvergleich den Gast ab."""
-    web_ui = _load_web_ui()
-    session = SessionContext()
-
-    updates = web_ui._on_load_conversation(
-        session,
-        _uploaded(tmp_path, app=app),
-        "local",
-        {"leah": {"name": "LEAH", "description": "warm"}},
-        "Tippe",
-    )
-
-    assert session.bot is None
-    web_ui.factory.get_streamer_for_persona.assert_not_called()
-    assert updates[PERSONA_OUTPUT_KEYS.index("input_box")]["visible"] is False
-    assert updates[PERSONA_OUTPUT_KEYS.index("load_status")]["visible"] is True
-
-
-def test_uploading_a_real_conversation_still_works(tmp_path):
-    web_ui = _load_web_ui()
-    session = SessionContext()
-
-    updates = web_ui._on_load_conversation(
-        session,
-        _uploaded(tmp_path, persona="LEAH", app="web"),
-        "local",
-        {"leah": {"name": "LEAH", "description": "warm"}},
-        "Tippe",
-    )
-
-    assert session.bot == "LEAH"
-    assert updates[PERSONA_OUTPUT_KEYS.index("input_box")]["visible"] is True
-
-
-def test_a_downloaded_guest_conversation_keeps_its_marker(tmp_path):
-    """Die Markierung muss den Export überleben — sonst greift oben nur der Name."""
-    from yulyen_ai.ui.web_ui import GUEST_APP
-
-    web_ui, _store = _history_web_ui(tmp_path)
-    session = SessionContext()
-
-    updates = web_ui._on_start_guest(
-        session, "Pirat", "Du bist ein Pirat", 0.7, "local"
-    )
-
-    meta = updates[PERSONA_OUTPUT_KEYS.index("meta_state")]
-    assert meta["app"] == GUEST_APP
-
-    file_update, _status = web_ui._on_download_conversation(session, [], meta)
-    written = json.loads(Path(file_update["value"]).read_text(encoding="utf-8"))
-    assert written["meta"]["app"] == GUEST_APP
-
-
-def test_a_normal_persona_still_carries_the_web_app(tmp_path):
-    web_ui, _store = _history_web_ui(tmp_path)
-    session = SessionContext()
-
-    updates = web_ui._on_persona_selected(
-        session,
-        "local",
-        key="leah",
-        persona_info={"leah": {"name": "LEAH", "description": "warm"}},
-    )
-
-    assert updates[PERSONA_OUTPUT_KEYS.index("meta_state")]["app"] == "web"
-
-
-def test_an_uploaded_conversation_is_recorded_when_continued(tmp_path):
-    """Vorher schrieb jede Fortsetzung einer hochgeladenen Datei ins Leere.
-
-    `_on_load_conversation` eröffnete kein Gespräch, `conversation_state` blieb
-    leer — und `SqliteStore.append` steigt bei leerer ID sofort aus. Das
-    Terminal machte es nach dem Laden längst richtig.
-    """
-    from yulyen_ai.ui.web_ui import IMPORT_APP
-
-    web_ui, store = _history_web_ui(tmp_path)
-    session = SessionContext()
-    session.streamer = Mock()
-
-    updates = web_ui._on_load_conversation(
-        session,
-        _uploaded(tmp_path, persona="LEAH", app="web", user="yulyen"),
-        "yulyen",
-        {"leah": {"name": "LEAH", "description": "warm"}},
-        "Tippe",
-    )
-
-    conversation_id = updates[PERSONA_OUTPUT_KEYS.index("conversation_state")]
-    assert conversation_id, "kein Gespräch in der Ablage eröffnet"
-    session.streamer.set_conversation.assert_called_once_with(conversation_id)
-
-    refs = store.list_conversations(user="yulyen")
-    assert [(ref.persona, ref.app) for ref in refs] == [("LEAH", IMPORT_APP)]
-
-    # Und ein weiterer Turn landet wirklich darin.
-    store.append(conversation_id, "user", "Frage nach dem Laden")
-    _ref, messages = store.load(conversation_id)
-    assert messages[-1]["content"] == "Frage nach dem Laden"
-
-
-def test_an_uploaded_conversation_belongs_to_whoever_uploads_it(tmp_path):
-    """Der Eigentümer kommt aus der Sitzung, nicht aus der hochgeladenen Datei.
-
-    ``meta.user`` ist ein Feld in einer Datei, die der Browser schickt. Wurde
-    es übernommen, legte Bob mit einer präparierten JSON ein Gespräch in
-    Alices Verlauf an — und sein eigenes, fortgesetztes Gespräch tauchte bei
-    ihm nie auf. Derselbe Grundsatz wie beim Verlauf: was vom Client kommt,
-    ist keine Schranke.
-    """
-    web_ui, store = _history_web_ui(tmp_path)
-    session = SessionContext()
-    session.streamer = Mock()
-
-    updates = web_ui._on_load_conversation(
-        session,
-        _uploaded(tmp_path, persona="LEAH", app="web", user="alice"),
-        "bob",
-        {"leah": {"name": "LEAH", "description": "warm"}},
-        "Tippe",
-    )
-
-    assert store.list_conversations(user="alice") == []
-    assert [ref.persona for ref in store.list_conversations(user="bob")] == ["LEAH"]
-    session.streamer.set_user.assert_called_once_with("bob")
-    assert updates[PERSONA_OUTPUT_KEYS.index("meta_state")]["user"] == "bob"
-
-
-def test_a_rejected_upload_records_nothing(tmp_path):
-    web_ui, store = _history_web_ui(tmp_path)
-    session = SessionContext()
-
-    web_ui._on_load_conversation(
-        session,
-        _uploaded(tmp_path),  # Gast „Leah"
-        "local",
-        {"leah": {"name": "LEAH", "description": "warm"}},
-        "Tippe",
-    )
-
-    assert store.list_conversations() == []
 
 
 def test_ask_all_builds_the_running_text_from_the_tokens():

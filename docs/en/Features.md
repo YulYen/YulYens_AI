@@ -31,7 +31,6 @@ rely on:
 | Context compression "Karl" | 😎 |
 | Ask-All verdict 🎭 | 🤔 |
 | History card and full-text search | 🤔 |
-| JSON exchange (download/upload, `/save`) | 🤔 |
 | Personas as MCP tools | 🤔 |
 | Text-to-speech (Piper) | 🤔 |
 
@@ -54,7 +53,7 @@ These four belong to the `classic` ensemble — the default cast. Which personas
 
 The start page (web UI and terminal) has two sections, and **every persona appears in both**:
 
-- **🎻 Solo** — a one-on-one chat. Pick a persona (or create a guest) and talk to it.
+- **🎻 Solo** — a one-on-one chat. Pick a persona (or create a guest under “More”) and talk to it.
 - **🎼 Orchestra** — everyone together: AI dialog and Ask-All with its verdict. In the web UI the history card lives here too.
 
 By default everyone plays on the same model (`core.model_name`). A persona can, however, get **its own model for solo chats** — an optional `model:` in `personas_base.yaml`:
@@ -66,14 +65,14 @@ By default everyone plays on the same model (`core.model_name`). A persona can, 
       temperature: 0.1
 ```
 
-PETER then answers **with Qwen when you talk to him alone** and **with the shared model in the orchestra**. The orchestra deliberately stays on one model: four personas on four models would mean loading time between every answer, or four models in GPU memory at once. The interface shows which one applies: the solo card names the persona's own model (the terminal shows it in brackets after the name), the greeting names the model that actually answers, and the orchestra heading names the shared one.
+PETER then answers **with Qwen when you talk to him alone** and **with the shared model in the orchestra**. The orchestra deliberately stays on one model: four personas on four models would mean loading time between every answer, or four models in GPU memory at once. The interface shows which one applies: the solo card names the persona's own model (the terminal shows it in brackets after the name), the greeting names the model that actually answers, and the orchestra heading names the shared one as soon as at least one persona differs from it.
 
 Good to know:
 
 - **Solo is every path that asks exactly one persona**: chat in the web UI and terminal, the OpenAI-compatible `/v1` (`model` = persona name) and the mail adapter. All of them use the persona's own model.
 - **Guest personas** play solo, but always on the shared model.
 - **Loading time:** switching between a solo persona with its own model and the orchestra may make Ollama load the other model first, so the first answer takes longer. That is expected.
-- **Advanced option** (web UI, "Advanced"): switching the model there changes the shared model until restart, also over an ensemble's `default_model:`. Personas with their own model keep it.
+- **Advanced option** (web UI, under “More” at the bottom): switching the model there changes the shared model until restart, also over an ensemble's `default_model:`. Personas with their own model keep it.
 - `llm_options` (temperature, `num_ctx` …) apply to both of a persona's models.
 - `--doctor` and `/healthz` check every configured model (`solo_model[PETER]`) — so run `ollama pull qwen3:15b` first.
 - Without any `model:` nothing changes except the start page layout.
@@ -297,9 +296,9 @@ version, **recording continues unchanged**, and only search comes up empty.
 
 Continuing really means continuing: the reply is appended to the same conversation record rather than starting a second one. Conversations from a guest persona stay readable but cannot be continued — that persona's system prompt only existed in its session.
 
-**Ask-All and the AI dialog do not appear in the history** — deliberately, not by oversight. "Ask all" produces four parallel answers to *one* question and does not fit the shape "one conversation with one persona"; the AI dialog produces an artefact the user only supplied the opening prompt for. To keep either, use the file export.
+**Ask-All and the AI dialog do not appear in the history** — deliberately, not by oversight. "Ask all" produces four parallel answers to *one* question and does not fit the shape "one conversation with one persona"; the AI dialog produces an artefact the user only supplied the opening prompt for. To keep any of it, copy it from the browser.
 
-File exchange (JSON download/upload in the web UI, `/save` and “load conversation” in the terminal) remains alongside it — it is meant for backups and moving between machines. If you do not need it, switch it off with `storage.file_exchange: false`; the history's Markdown export is unaffected.
+To get a conversation as a file, use “As Markdown” in the history. The former JSON exchange (download/upload, `/save`) was removed in 4.0.
 
 The former JSONL transcript under `logs/` is still available, but purely as a debugging tool and off by default (`logging.conversation_jsonl`).
 
@@ -317,12 +316,12 @@ The username is recorded with every conversation in the store. The login applies
 
 ## Guest persona
 
-The “Create guest 🎭” card lets you assemble your own persona from a name, a system prompt and a temperature — no YAML, no restart. It lives only in the running session and is gone after a restart; everything else (Wikipedia context, security filter, conversation store, status line) behaves exactly as it does for the bundled personas.
+“More” on the start page lets you assemble your own persona from a name, a system prompt and a temperature — no YAML, no restart. It lives only in the running session and is gone after a restart; everything else (Wikipedia context, security filter, conversation store, status line) behaves exactly as it does for the bundled personas.
 
 ## Web UI conveniences
 
 - **Light and dark mode:** A button in the top right always offers the *other* mode (“🌙 Dark” while light, “☀️ Light” while dark). The switch happens in the browser: no reload, and the running conversation, the selected persona and any typed but unsent text stay where they are. The choice is stored in the browser and still applies on your next visit.
-- **A start page you can read at a glance:** The four persona cards carry their portraits, the function cards (“AI Dialog”, “Guest persona”, “History”, “Ask all”) a plain icon. Who you can talk to and what is merely a function is distinguishable without reading.
+- **A start page you can read at a glance:** The personas come first, large and with their portraits; below them, as flat rows, the orchestra functions (“AI Dialog”, “Ask everyone”, and “History” when conversations are stored). What you do not need on a first visit, the guest persona and the model choice, is folded away under “More”. On a phone the personas stand in pairs.
 - **Copy an answer:** Every chat message carries a copy icon.
 - **Status line:** After each answer, the line below the chat shows how full the context window is (`Context █░░░ 424 / 8,192 tokens (5 %)`) and how fast the model was (`24.0 tok/s · first token after 1.9 s`). Past 75 % it is highlighted — that is exactly where the application starts trimming the conversation history.
 - **Warm up the model:** `python scripts/warmup_ping.py` loads the chat model before the app starts, for example at Windows startup or when VS Code opens. Large models such as `gemma4:26b` take well over a minute to load the first time; afterwards even the first question is answered right away. The model stays loaded for an hour (`--keep-alive`).

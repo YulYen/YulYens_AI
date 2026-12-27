@@ -32,6 +32,18 @@ in them turns out to be wrong, it gets corrected in a later entry.
 
 ### Breaking
 
+- **Saving and loading conversations as JSON is gone** — the download button
+  and the upload in the web UI, `/save` and "load conversation" in the
+  terminal, and the switch `storage.file_exchange`. If your
+  `config.local.yaml` still sets `storage.file_exchange`, delete the line: the
+  start logs a warning about an unknown key, and `--doctor` and `/healthz`
+  report it. The history and its Markdown export stay. **Without a login the
+  web UI keeps no history** (unless `storage.shared_without_login: true`), so
+  there is then no built-in way to save a chat as a file; the same goes for
+  Ask-All and the AI dialogue. JSON files you already have can still be opened
+  with release `v3.0.0`. In the terminal's start menu the numbers have moved
+  up: AI dialogue is now `2`, Ask-All `3`.
+
 - **Voice input (speech-to-text) is gone.** The microphone next to the input
   field, the `stt:` section in `config.yaml` and the optional `faster-whisper`
   integration are removed. If your `config.local.yaml` still has an `stt:`
@@ -149,6 +161,17 @@ in them turns out to be wrong, it gets corrected in a later entry.
   with extra keys there shows up as a warning (`/healthz`: `degraded`);
   nothing else changes, the start still runs.
 
+### Changed
+
+- **The web UI's start page is tidier.** The personas come first as large
+  cards; AI dialogue, Ask-All and the history are flat rows below them. The
+  guest persona and the model choice are folded away under "More". On a phone
+  the personas stand in pairs instead of one long column.
+- **The accent colour is now teal instead of orange**, in light and dark mode.
+- **The start page names the shared model only if a persona has its own.**
+  Otherwise everyone plays on the same one, and the greeting in the chat names
+  it anyway.
+
 ### Deprecated
 
 - **Every feature now has a status** — a table at the top of
@@ -156,9 +179,8 @@ in them turns out to be wrong, it gets corrected in a later entry.
   probation. Changing or removing an experimental feature is a MINOR change
   from now on; it is still listed here.
 - **On probation (🤔) as of this release:** the Ask-All verdict 🎭, the
-  history card with full-text search, the JSON exchange (download/upload,
-  `/save`), the MCP server and text-to-speech. Each may be removed
-  at the earliest in the release after this one. The conversation store
+  history card with full-text search, the MCP server and text-to-speech. Each
+  may be removed at the earliest in the release after this one. The conversation store
   itself is not on probation.
 
 ### Removed
@@ -169,6 +191,8 @@ in them turns out to be wrong, it gets corrected in a later entry.
 
 ### Fixed
 
+- **"Retry" is available right after opening a conversation from the
+  history.** The button used to stay hidden until the next answer.
 - **Voice input no longer fails on a machine with an NVIDIA card but without
   the CUDA libraries.** With `stt.device: auto` (the default) every recording
   failed with `Library cublas64_12.dll is not found`; it now falls back to the

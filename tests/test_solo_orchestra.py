@@ -231,3 +231,18 @@ def test_terminal_chooser_shows_only_differing_models(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "1. LEAH – warm" in out
     assert f"2. PETER [{SOLO}] – sachlich" in out
+
+
+@pytest.mark.parametrize("own_model", [True, False])
+def test_the_start_page_names_the_shared_model_only_if_it_matters(own_model):
+    """Spielen alle auf demselben Modell, ist sein Name dort nur Rauschen (#68)."""
+    from tests.test_web_ui import _create_web_ui
+
+    web_ui = _create_web_ui()
+    web_ui._t = lambda key, **kw: f"{key} {kw}"
+    web_ui.factory.default_model.return_value = "gemeinsam:1"
+    web_ui.factory.solo_model.side_effect = lambda name: (
+        SOLO if own_model and name == "PETER" else "gemeinsam:1"
+    )
+
+    assert ("gemeinsam:1" in web_ui._orchestra_hint()) is own_model

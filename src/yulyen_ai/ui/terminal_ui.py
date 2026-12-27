@@ -16,13 +16,10 @@ from yulyen_ai.core.orchestrator import broadcast_to_ensemble
 from yulyen_ai.core.utils import (
     _greeting_text,
     is_broadcast_enabled,
-    is_file_exchange_enabled,
 )
 from yulyen_ai.rss.feeds import _rss_cache_of, inject_rss_context
 from yulyen_ai.security.tinyguard import input_refused
 from yulyen_ai.ui import self_talk
-from yulyen_ai.ui.continuation import continuable_persona, persona_info_from_names
-from yulyen_ai.ui.conversation_io_terminal import load_conversation, save_conversation
 from yulyen_ai.ui.persona_chooser import prompt_persona_choice
 from yulyen_ai.wiki.lookup import (
     WikiLookup,
@@ -63,8 +60,6 @@ class TerminalUI:
         self.texts = config.texts
         self._t = config.t
         self.broadcast_enabled = is_broadcast_enabled(config)
-        # JSON-Austausch per Datei ist abschaltbar (#54).
-        self.file_exchange_enabled = is_file_exchange_enabled(config)
         self.tts_cfg = getattr(config, "tts", {}) or {}
         self.tts_auto_wav_enabled = bool(self.tts_cfg.get("enabled")) and bool(
             self.tts_cfg.get("features", {}).get("terminal_auto_create_wav")
@@ -76,7 +71,6 @@ class TerminalUI:
 
         # Only real conversation turns (user/assistant) plus optional system contexts (wiki)
         self.history: list[dict[str, str]] = []
-        self.meta: dict[str, str] = {}
         # Zuletzt injizierte Wiki-Ausschnitte, für /quellen (#32a).
         self.last_wiki_snippets: list[WikiSnippet] = []
 
@@ -104,11 +98,6 @@ class TerminalUI:
         print(self.greeting)
         print(f"{Fore.MAGENTA}{self.texts['terminal_exit_hint']}{Style.RESET_ALL}")
         print(f"{Fore.MAGENTA}{self.texts['terminal_clear_hint']}{Style.RESET_ALL}")
-        if self.file_exchange_enabled:
-            save_hint = self.texts.get(
-                "terminal_save_hint", "('/save <pfad> zum Speichern)"
-            )
-            print(f"{Fore.MAGENTA}{save_hint}{Style.RESET_ALL}")
         if self.briefing_enabled:
             briefing_hint = self.texts.get("terminal_briefing_hint", "/briefing")
             print(f"{Fore.MAGENTA}{briefing_hint}{Style.RESET_ALL}")
@@ -145,8 +134,6 @@ class TerminalUI:
             # gemeinsamen Modell.
             print(self.texts["terminal_start_menu_solo_heading"])
             print(self.texts["terminal_start_menu_new_option"])
-            if self.file_exchange_enabled:
-                print(self.texts["terminal_start_menu_load_option"])
             print(
                 self._t(
                     "terminal_start_menu_orchestra_heading",
@@ -169,22 +156,15 @@ class TerminalUI:
                 self.history.clear()
                 self.last_wiki_snippets = []
                 self.choose_persona()
-                self._reset_meta()
                 self.print_welcome()
                 return True
 
-            if choice in {"2", "l", "load"} and self.file_exchange_enabled:
-                if self._load_conversation_from_prompt():
-                    self.print_welcome()
-                    return True
-                continue
-
-            if choice in {"3", "s", "self", "self-talk", "self talk"}:
+            if choice in {"2", "s", "self", "self-talk", "self talk"}:
                 self_talk.run(self.factory, self.config, self)
                 continue
 
             if self.broadcast_enabled and choice in {
-                "4",
+                "3",
                 "a",
                 "ask",
                 "askall",
@@ -215,92 +195,6 @@ class TerminalUI:
         self.streamer.set_conversation(
             self.factory.open_conversation(persona_name, "terminal")
         )
-
-    def _reset_meta(self) -> None:
-        self.meta = {
-            "created_at": datetime.now().isoformat(),
-            "model": (
-                str(self.factory.solo_model(self.bot))
-                if self.bot
-                else str(self.factory.default_model())
-            ),
-            "persona": self.bot or "",
-            "app": "terminal",
-        }
-
-    def _load_conversation_from_prompt(self) -> bool:
-        path = input(self.texts["terminal_load_path_prompt"] + " ").strip()
-        if not path:
-            hint = self.texts.get("terminal_load_path_required")
-            if hint:
-                print(f"{Fore.YELLOW}{hint}{Style.RESET_ALL}\n")
-            return False
-
-        try:
-            meta, messages = load_conversation(path)
-        except (OSError, ValueError) as exc:
-            msg = self._t("terminal_load_failed", reason=str(exc))
-            print(f"{Fore.YELLOW}{msg}{Style.RESET_ALL}\n")
-            return False
-
-        persona_name = meta.get("persona")
-        if persona_name not in get_all_persona_names():
-            msg = self._t(
-                "terminal_load_invalid_persona",
-                persona_name=persona_name or "<unbekannt>",
-            )
-            print(f"{Fore.YELLOW}{msg}{Style.RESET_ALL}\n")
-            return False
-
-        # Dieselbe Prüfung wie im Verlauf und beim Upload der WebUI: der Name
-        # allein reicht nicht. Ein Gast-Gespräch (`app: web-guest`) trägt einen
-        # Personennamen, aber sein System-Prompt lebte nur in jener Sitzung —
-        # es hier zu laden hieße, es still als die echte Ensemble-Persona
-        # fortzusetzen. #55 hat diese Regel für die beiden WebUI-Wege gebaut
-        # und den dritten übersehen, obwohl er dieselbe Datei liest.
-        if not continuable_persona(
-            persona_name,
-            meta.get("app"),
-            persona_info_from_names(get_all_persona_names()),
-        ):
-            msg = self._t(
-                "terminal_load_guest_not_continuable", persona_name=persona_name
-            )
-            print(f"{Fore.YELLOW}{msg}{Style.RESET_ALL}\n")
-            return False
-
-        self._set_persona(persona_name)
-        self.history = messages
-        self.meta = meta
-        self.last_wiki_snippets = []
-
-        success = self._t("terminal_load_success", persona_name=self.bot)
-        print(f"{Fore.BLUE}{success}{Style.RESET_ALL}\n")
-        self._print_loaded_history()
-        return True
-
-    def _handle_save_command(self, save_target: str) -> None:
-        if not self.file_exchange_enabled:
-            msg = self.texts.get(
-                "terminal_file_exchange_off",
-                "Datei-Austausch ist abgeschaltet (storage.file_exchange).",
-            )
-            print(f"{Fore.YELLOW}{msg}{Style.RESET_ALL}\n")
-            return
-        if not save_target:
-            usage = self.texts.get("terminal_save_usage") or "/save <pfad>"
-            print(f"{Fore.YELLOW}{usage}{Style.RESET_ALL}\n")
-            return
-
-        try:
-            save_conversation(save_target, self.meta, self.history)
-        except (OSError, ValueError) as exc:
-            msg = self._t("terminal_save_failed", reason=str(exc))
-            print(f"{Fore.YELLOW}{msg}{Style.RESET_ALL}\n")
-            return
-
-        success = self._t("terminal_save_success", path=save_target)
-        print(f"{Fore.BLUE}{success}{Style.RESET_ALL}\n")
 
     def _run_ask_all_flow(self) -> None:
         if not self.broadcast_enabled:
@@ -449,12 +343,6 @@ class TerminalUI:
         if user_input.lower() in ("exit", "quit"):
             self.print_exit()
             return False
-
-        # Save conversation
-        if user_input.lower().startswith("/save"):
-            save_target = user_input[len("/save") :].strip()
-            self._handle_save_command(save_target)
-            return True
 
         # Clear / start a new conversation
         if user_input.lower() == "clear":
@@ -664,31 +552,3 @@ class TerminalUI:
             )
             notice = self.texts["terminal_context_trim_notice"]
             print(f"{Fore.YELLOW}{notice}{Style.RESET_ALL}")
-
-    def _print_loaded_history(self) -> None:
-        if not self.history:
-            return
-
-        header = self.texts.get("terminal_loaded_history_header")
-        if header:
-            print(f"{Fore.MAGENTA}{header}{Style.RESET_ALL}")
-
-        role_labels = {
-            "user": f"{Fore.GREEN}{self.texts['terminal_user_prompt']}{Style.RESET_ALL}",
-            "assistant": f"{Fore.CYAN}{self._t('terminal_bot_prefix', persona_name=self.bot)}{Style.RESET_ALL}",
-            "system": f"{Fore.MAGENTA}[system]{Style.RESET_ALL}",
-        }
-
-        for msg in self.history:
-            role = msg.get("role", "")
-            content = msg.get("content", "")
-            prefix = role_labels.get(role, f"{Fore.YELLOW}[{role}]{Style.RESET_ALL}")
-
-            lines = content.splitlines() or [""]
-            for idx, line in enumerate(lines):
-                if idx == 0:
-                    print(f"{prefix} {line}")
-                else:
-                    print(f"    {line}")
-
-        print()

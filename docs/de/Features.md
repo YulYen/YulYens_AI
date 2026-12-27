@@ -29,7 +29,6 @@ verlassen kann:
 | Kontext-Kompression „Karl“ | 😎 |
 | Ask-All-Fazit 🎭 | 🤔 |
 | Verlauf-Karte und Volltextsuche | 🤔 |
-| JSON-Austausch (Download/Upload, `/save`) | 🤔 |
 | Personas als MCP-Werkzeuge | 🤔 |
 | Text-to-Speech (Piper) | 🤔 |
 
@@ -52,7 +51,7 @@ Diese vier gehören zum Ensemble `classic` — der Standardbesetzung. Welche Per
 
 Die Startseite (Web-UI und Terminal) hat zwei Bereiche, und **jede Persona steht in beiden**:
 
-- **🎻 Solo** — das Gespräch zu zweit. Man wählt eine Persona (oder legt einen Gast an) und chattet mit ihr.
+- **🎻 Solo** — das Gespräch zu zweit. Man wählt eine Persona (oder legt unter „Mehr“ einen Gast an) und chattet mit ihr.
 - **🎼 Orchester** — alle zusammen: AI-Dialog und Ask-All samt Fazit. In der Web-UI steht hier auch der Verlauf.
 
 Standardmäßig spielen alle auf demselben Modell (`core.model_name`). Eine Persona kann aber **für das Solo ein eigenes Modell** bekommen — ein optionales `model:` in `personas_base.yaml`:
@@ -64,14 +63,14 @@ Standardmäßig spielen alle auf demselben Modell (`core.model_name`). Eine Pers
       temperature: 0.1
 ```
 
-Dann antwortet PETER **solo mit Qwen** und **im Orchester mit dem gemeinsamen Modell**. Das Orchester bleibt bewusst auf einem Modell: Vier Personas auf vier Modellen hieße Ladezeit zwischen jeder Antwort oder vier Modelle gleichzeitig im Grafikspeicher. Was gilt, sieht man an der Oberfläche: Die Solo-Karte nennt das eigene Modell (im Terminal steht es in Klammern hinter dem Namen), der Begrüßungssatz nennt das Modell, das wirklich antwortet, und die Orchester-Überschrift nennt das gemeinsame.
+Dann antwortet PETER **solo mit Qwen** und **im Orchester mit dem gemeinsamen Modell**. Das Orchester bleibt bewusst auf einem Modell: Vier Personas auf vier Modellen hieße Ladezeit zwischen jeder Antwort oder vier Modelle gleichzeitig im Grafikspeicher. Was gilt, sieht man an der Oberfläche: Die Solo-Karte nennt das eigene Modell (im Terminal steht es in Klammern hinter dem Namen), der Begrüßungssatz nennt das Modell, das wirklich antwortet, und die Orchester-Überschrift nennt das gemeinsame, sobald mindestens eine Persona davon abweicht.
 
 Zu wissen:
 
 - **Ein Solo ist jeder Weg, der genau eine Persona fragt**: Chat in Web und Terminal, OpenAI-kompatibles `/v1` (`model` = Persona-Name) und der Mail-Adapter. Alle nehmen das eigene Modell.
 - **Der Gast** spielt solo, aber immer auf dem gemeinsamen Modell.
 - **Ladezeit:** Wechselt man zwischen einer Solo-Persona mit eigenem Modell und dem Orchester, muss Ollama unter Umständen erst das andere Modell laden — die erste Antwort dauert dann länger. Das ist kein Fehler.
-- **Profi-Option** (Web-UI, „Erweitert"): Der Modellwechsel dort ändert das gemeinsame Modell bis zum Neustart, auch gegenüber einem `default_model:` des Ensembles. Eigene Modelle einzelner Personas bleiben, wie sie sind.
+- **Profi-Option** (Web-UI, unten unter „Mehr“): Der Modellwechsel dort ändert das gemeinsame Modell bis zum Neustart, auch gegenüber einem `default_model:` des Ensembles. Eigene Modelle einzelner Personas bleiben, wie sie sind.
 - `llm_options` (Temperatur, `num_ctx` …) gelten für beide Modelle der Persona.
 - `--doctor` und `/healthz` prüfen jedes eingetragene Modell (`solo_model[PETER]`) — vorher also `ollama pull qwen3:15b`.
 - Ohne `model:` ändert sich nichts außer der Aufteilung der Startseite.
@@ -298,9 +297,9 @@ bestehende Gespräche eingeschlossen — man muss nichts tun. Sollte das SQLite 
 dem Rechner ohne FTS5 gebaut sein, bleibt die Datei auf ihrem bisherigen Stand,
 **die Aufzeichnung läuft unverändert weiter**, und nur die Suche findet nichts.
 
-**Nicht im Verlauf stehen Ask-All und der AI-Dialog** — und das ist Absicht, kein Fehler. „Frage an alle" sind vier parallele Antworten auf *eine* Frage und passen nicht in die Form „ein Gespräch mit einer Persona"; der AI-Dialog erzeugt ein Artefakt, zu dem der Nutzer nur den Startprompt beigesteuert hat. Wer beides behalten will, nimmt den Datei-Export.
+**Nicht im Verlauf stehen Ask-All und der AI-Dialog** — und das ist Absicht, kein Fehler. „Frage an alle" sind vier parallele Antworten auf *eine* Frage und passen nicht in die Form „ein Gespräch mit einer Persona"; der AI-Dialog erzeugt ein Artefakt, zu dem der Nutzer nur den Startprompt beigesteuert hat. Wer davon etwas behalten will, kopiert es aus dem Browser.
 
-Der Austausch per Datei (JSON herunterladen/hochladen im WebUI, `/save` und „Gespräch laden" im Terminal) bleibt daneben bestehen — er ist für Backups und den Wechsel zwischen Rechnern gedacht. Wer ihn nicht braucht, schaltet ihn mit `storage.file_exchange: false` ab; der Markdown-Export im Verlauf bleibt davon unberührt.
+Als Datei gibt es ein Gespräch über „Als Markdown“ im Verlauf. Der frühere JSON-Austausch (Download/Upload, `/save`) ist mit 4.0 entfallen.
 
 Der frühere JSONL-Mitschnitt in `logs/` ist weiterhin verfügbar, aber als reines Debug-Werkzeug und standardmäßig aus (`logging.conversation_jsonl`).
 
@@ -318,12 +317,12 @@ Der Nutzername wird zu jedem Gespräch in der Ablage vermerkt. Die Anmeldung gil
 
 ## Gast-Persona
 
-Über die Karte „Gast anlegen 🎭" lässt sich eine eigene Persona aus Name, System-Prompt und Temperatur zusammenstellen — ohne YAML und ohne Neustart. Sie lebt nur in der laufenden Sitzung und ist nach einem Neustart wieder weg; alles andere (Wikipedia-Kontext, Sicherheitsfilter, Gesprächs-Ablage, Statuszeile) funktioniert dabei genau wie bei den mitgelieferten Personas.
+Unter „Mehr“ auf der Startseite lässt sich eine eigene Persona aus Name, System-Prompt und Temperatur zusammenstellen — ohne YAML und ohne Neustart. Sie lebt nur in der laufenden Sitzung und ist nach einem Neustart wieder weg; alles andere (Wikipedia-Kontext, Sicherheitsfilter, Gesprächs-Ablage, Statuszeile) funktioniert dabei genau wie bei den mitgelieferten Personas.
 
 ## Bedienkomfort in der Web-UI
 
 - **Heller und dunkler Modus:** Oben rechts steht ein Knopf, der immer den *anderen* Modus anbietet („🌙 Dunkel" im hellen Modus, „☀️ Hell" im dunklen). Der Wechsel geschieht im Browser: kein Neuladen, und das laufende Gespräch, die gewählte Persona und getippter, noch nicht abgeschickter Text bleiben stehen. Die Wahl wird im Browser gespeichert und gilt auch beim nächsten Besuch.
-- **Startseite auf einen Blick:** Die vier Persona-Karten tragen ihre Porträts, die Funktionskarten („AI Dialog", „Gast-Persona", „Verlauf", „Frage an alle") ein schlichtes Icon. Wer wen anspricht und was nur eine Funktion ist, ist damit ohne Lesen unterscheidbar.
+- **Startseite auf einen Blick:** Oben stehen groß die Personas mit ihren Porträts, darunter als flache Zeilen die Funktionen des Orchesters („AI Dialog“, „Frage an alle“, mit Ablage auch „Verlauf“). Was man beim ersten Besuch nicht braucht, die Gast-Persona und die Modellwahl, liegt zugeklappt unter „Mehr“. Auf dem Handy stehen die Personas zu zweit nebeneinander.
 - **Antwort kopieren:** Jede Nachricht im Chat hat ein Kopier-Symbol.
 - **Statuszeile:** Unter dem Chat steht nach jeder Antwort, wie voll das Kontextfenster ist (`Kontext █░░░ 424 / 8.192 Token (5 %)`) und wie schnell das Modell war (`24,0 Tok/s · erster Token nach 1,9 s`). Ab 75 % Füllstand wird die Zeile hervorgehoben — genau dort beginnt die Anwendung, den Gesprächsverlauf zu kürzen.
 - **Modell vorwärmen:** `python scripts/warmup_ping.py` lädt das Chat-Modell schon vor dem App-Start, etwa beim Windows-Autostart oder beim Öffnen von VS Code. Große Modelle wie `gemma4:26b` brauchen beim ersten Laden gut eine Minute; danach antwortet schon die erste Frage sofort. Das Modell bleibt eine Stunde geladen (`--keep-alive`).
