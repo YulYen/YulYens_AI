@@ -5,10 +5,16 @@ from __future__ import annotations
 import logging
 import queue
 import threading
+import time
 from collections.abc import Callable, Iterable, Iterator
 
 from yulyen_ai.config.personas import get_all_persona_names
 from yulyen_ai.core.streaming_provider import YulYenStreamingProvider
+
+# Wie oft der parallele Broadcast nach dem Kill-Switch sieht, während kein Token
+# kommt — und wie lange er danach insgesamt noch auf die Worker wartet.
+STOP_POLL_S = 0.1
+STOP_GRACE_S = 0.2
 
 
 def iter_broadcast_events(
@@ -88,7 +94,8 @@ def iter_broadcast_events_parallel(
             nicht — der Aufrufer muss das Event selbst setzen können. Es wird
             hier **nur gelesen**: nach einem durchgelaufenen Broadcast ist es
             unverändert, ein gesetztes Event heißt also immer „der Aufrufer
-            hat abgebrochen".
+            hat abgebrochen". Es wirkt sofort, auch wenn noch kein Token da
+            ist; dann fehlt den offenen Personas ihr ``done``.
         join_timeout_s: Grace period per worker thread on shutdown; a worker
             stuck in a blocking backend read is logged and abandoned (daemon).
     """
@@ -154,19 +161,35 @@ def iter_broadcast_events_parallel(
     pending = len(threads)
     try:
         while pending:
-            event = events.get()
+            try:
+                event = events.get(timeout=STOP_POLL_S)
+            except queue.Empty:
+                # Vor dem ersten Token vergehen Sekunden, in denen kein Worker
+                # den Kill-Switch prüft. Wer abbricht, wartet darauf nicht.
+                if _stopped():
+                    break
+                continue
             if event["type"] == "done":
                 pending -= 1
             yield event
     finally:
+        stopped_by_caller = _stopped()
         shutdown.set()
+        # Nach einem Abbruch enden die Worker von selbst, beim nächsten Token.
+        deadline = time.monotonic() + STOP_GRACE_S
         for thread in threads:
-            thread.join(timeout=join_timeout_s)
+            timeout = (
+                max(0.0, deadline - time.monotonic())
+                if stopped_by_caller
+                else join_timeout_s
+            )
+            thread.join(timeout=timeout)
             if thread.is_alive():
-                logging.warning(
-                    "Broadcast worker %s did not stop within %ss",
+                logging.log(
+                    logging.INFO if stopped_by_caller else logging.WARNING,
+                    "Broadcast worker %s did not stop within %.1fs",
                     thread.name,
-                    join_timeout_s,
+                    timeout,
                 )
 
 

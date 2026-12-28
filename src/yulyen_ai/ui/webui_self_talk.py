@@ -29,7 +29,13 @@ import gradio as gr
 from yulyen_ai.ui.self_talk import SelfTalkRunner, without_end_token
 from yulyen_ai.ui.session import SessionContext
 from yulyen_ai.ui.webui_chat import STREAM_FLUSH_INTERVAL_S
-from yulyen_ai.ui.webui_format import ChatMessage, bot_bubble, chat_header, user_bubble
+from yulyen_ai.ui.webui_format import (
+    ChatMessage,
+    bot_bubble,
+    chat_header,
+    readable_reply,
+    user_bubble,
+)
 from yulyen_ai.ui.webui_layout import self_talk_outputs
 
 if TYPE_CHECKING:
@@ -131,7 +137,7 @@ class SelfTalkController:
                     break
                 reply += token
                 now = time.monotonic()
-                shown = without_end_token(reply)
+                shown = readable_reply(self._t, without_end_token(reply))
                 if shown and now - last_flush >= STREAM_FLUSH_INTERVAL_S:
                     last_flush = now
                     yield self_talk_outputs(
@@ -144,7 +150,7 @@ class SelfTalkController:
         finally:
             tokens.close()
 
-        shown = without_end_token(reply)
+        shown = readable_reply(self._t, without_end_token(reply))
         if shown and not complete:
             shown += self._t("web_stream_stopped_suffix")
         # Leer heißt: nur das Schlusswort, oder angehalten vor dem ersten Token.

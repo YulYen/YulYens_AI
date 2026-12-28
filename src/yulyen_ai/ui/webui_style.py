@@ -93,6 +93,7 @@ PAGE_CSS = """
 /* !important: Gradios komponenten-eigene img-Styles sind spezifischer */
 .persona-card img {
     width: 100%;
+    cursor: pointer !important; /* sonst ein Fadenkreuz, wie zum Zeichnen */
     height: 170px !important;
     object-fit: cover;
     border-radius: 10px;
@@ -187,10 +188,15 @@ PAGE_CSS = """
 }
 .advanced-hint { font-size: 0.85rem; opacity: 0.7; }
 
-/* Handy: Personas zu zweit nebeneinander, flache Karten ohne Icon. */
-@media (max-width: 640px) {
+/* Tablet und Handy: Personas zu zweit nebeneinander, sonst steht die vierte
+   allein; die flachen Karten untereinander. */
+@media (max-width: 900px) {
     .solo-row { display: grid !important; grid-template-columns: 1fr 1fr; }
     .solo-row > * { min-width: 0 !important; }
+    .card-row:not(.solo-row) { flex-direction: column; }
+}
+/* Handy: alles enger, flache Karten ohne Icon. */
+@media (max-width: 640px) {
     .card-row { gap: 10px !important; }
     .solo-row .persona-card { padding: 8px !important; }
     .solo-row .persona-card .persona-card { padding: 0 !important; }
@@ -275,6 +281,10 @@ button.danger-btn:hover:not(:disabled) {
     overflow: hidden;
 }
 .portrait * { min-width: 0 !important; }
+/* Gradio steckt jedes Bild in einen Knopf. Diese hier tun nichts, also nimmt sie
+   `visibility` aus Tab-Folge und Vorlesereihenfolge; zu sehen bleibt das Bild. */
+.portrait button { visibility: hidden; }
+.portrait img { visibility: visible; cursor: default !important; }
 .portrait img {
     width: 56px !important;
     height: 56px !important;

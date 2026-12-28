@@ -78,6 +78,19 @@ def _render_prompt_trace(
 LLM_ERROR_MESSAGE = "[ERROR] LLM is not responding correctly."
 
 
+def split_llm_error(reply: str) -> tuple[str, str | None]:
+    """Trennt eine Antwort von der Fehlermeldung, mit der sie abbrach.
+
+    Liefert den Text bis zum Abbruch und den Zusatz hinter
+    :data:`LLM_ERROR_MESSAGE` — ``None``, wenn nichts schiefging, ``""``, wenn
+    die Meldung nichts Genaueres sagt.
+    """
+    answer, marker, detail = reply.partition(LLM_ERROR_MESSAGE)
+    if not marker:
+        return reply, None
+    return answer.rstrip(), detail.strip()
+
+
 def think_unsupported_message(persona: str, model: str) -> str:
     """Was im Chat steht, wenn Ollama ``think=True`` abweist (#106).
 

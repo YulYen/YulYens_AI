@@ -151,8 +151,8 @@ Antwort begründet — als eigener Abschnitt unter den Personas. Der Haken steht
 im Namen: **das kostet einen kompletten zusätzlichen Modelllauf**, deshalb ist
 es ausgeschaltet, bis man es anhakt. Sehr lange Antworten werden für das Fazit
 gekürzt (sichtbar am Zusatz „[…gekürzt]" im Prompt), damit vier ausführliche
-Personas nicht das Kontextfenster sprengen. Wer die Runde mit „← Zur Auswahl"
-abbricht, bricht auch das Fazit ab.
+Personas nicht das Kontextfenster sprengen. Wer die Runde mit „Stop ⏹" anhält,
+behält, was bis dahin da ist; das Fazit entfällt dann.
 
 Zusätzlich kann `ui.type` auch auf `null` gesetzt werden, um ausschließlich die API zu betreiben; die Web-UI unterstützt außerdem einen optionalen Gradio-Share-Link (`ui.web.share: true`). Die Zugangsdaten dafür kommen aus dem Abschnitt `ui.web.auth` — der gilt **unabhängig davon, ob ein Share-Link aktiv ist** (siehe „Anmeldung"). Das frühere `ui.web.share_auth` gibt es seit 4.0 nicht mehr; steht es noch in der Config, bricht der Start ab.
 
@@ -162,14 +162,20 @@ Während eine Antwort generiert wird, tritt in der Web-UI ein **„Stop ⏹"**-B
 die Stelle des Senden-Buttons. Ein Klick beendet die Generierung sofort und **behält
 die bereits geschriebene Teilantwort** im Verlauf, gekennzeichnet mit
 `…[abgebrochen]` — meist bricht man ja gerade ab, weil der Anfang schon zeigt,
-wohin es geht. Der Stop wirkt im Einzelchat, beim Briefing und im AI-Dialog
-tokengenau.
+wohin es geht. Im Einzelchat, beim Briefing und im AI-Dialog greift der Stop beim
+nächsten Wort; wartet die Persona noch auf ihr erstes, dauert es also bis dahin.
+Bei „Frage an alle" greift er auch in dieser Zeit sofort.
+
+Bis das erste Wort kommt, steht „…" im Chat. Antwortet das Modell gar nicht,
+steht dort „⚠️ Das Modell antwortet nicht. Läuft Ollama?" — die Meldung gehört
+nicht zum Gespräch und landet nicht im Verlauf.
 
 **„Nochmal 🔄"** verwirft die letzte Antwort und lässt dieselbe Frage neu
 beantworten. Der Kontext bleibt unverändert — die Abwechslung kommt allein aus der
 Temperatur der Persona, POPCORN (0.7) variiert also deutlich stärker als PETER
 (0.1). Wiki- und Briefing-Hinweise über der Antwort bleiben stehen. „Nochmal" und
-„Vorlesen" erscheinen, sobald es eine Antwort gibt.
+„Vorlesen" erscheinen, sobald es eine Antwort gibt; „Nochmal" auch nach einem
+Ausfall des Modells, dann stellt es die offene Frage erneut.
 
 ## AI-Dialog (Self-Talk)
 
@@ -324,7 +330,7 @@ Unter „Mehr“ auf der Startseite lässt sich eine eigene Persona aus Name, Sy
 ## Bedienkomfort in der Web-UI
 
 - **Heller und dunkler Modus:** Oben rechts steht ein Knopf, der immer den *anderen* Modus anbietet („🌙 Dunkel" im hellen Modus, „☀️ Hell" im dunklen). Der Wechsel geschieht im Browser: kein Neuladen, und das laufende Gespräch, die gewählte Persona und getippter, noch nicht abgeschickter Text bleiben stehen. Die Wahl wird im Browser gespeichert und gilt auch beim nächsten Besuch.
-- **Startseite auf einen Blick:** Oben stehen groß die Personas mit ihren Porträts, darunter als flache Zeilen die Funktionen des Orchesters („AI Dialog“, „Frage an alle“, mit Ablage auch „Verlauf“). Was man beim ersten Besuch nicht braucht, die Gast-Persona und die Modellwahl, liegt zugeklappt unter „Mehr“. Auf dem Handy stehen die Personas zu zweit nebeneinander.
+- **Startseite auf einen Blick:** Oben stehen groß die Personas mit ihren Porträts, darunter als flache Zeilen die Funktionen des Orchesters („AI Dialog“, „Frage an alle“, mit Ablage auch „Verlauf“). Was man beim ersten Besuch nicht braucht, die Gast-Persona und die Modellwahl, liegt zugeklappt unter „Mehr“. Auf Handy und Tablet stehen die Personas zu zweit nebeneinander. Ein Klick aufs Porträt wählt die Persona ebenso wie der Knopf darunter, und danach kann man sofort lostippen.
 - **Zurück geht es immer oben links:** „← Zur Auswahl“ steht auf jeder Unterseite an derselben Stelle.
 - **Die Eingabe bleibt im Bild:** Der Chat nimmt den Platz, den das Fenster hergibt, am Desktop wie auf dem Handy; über dem Gespräch steht klein, mit wem und mit welchem Modell man spricht.
 - **Antwort kopieren:** Jede Nachricht im Chat hat ein Kopier-Symbol.

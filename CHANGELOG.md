@@ -166,7 +166,8 @@ in them turns out to be wrong, it gets corrected in a later entry.
 - **The web UI's start page is tidier.** The personas come first as large
   cards; AI dialogue, Ask-All and the history are flat rows below them. The
   guest persona and the model choice are folded away under "More". On a phone
-  the personas stand in pairs instead of one long column.
+  or tablet the personas stand in pairs. A click on a portrait chooses the
+  persona, just like the button below it.
 - **The accent colour is now teal instead of orange**, in light and dark mode.
 - **The start page names the shared model only if a persona has its own.**
   Otherwise everyone plays on the same one, and the header above the chat names
@@ -183,6 +184,16 @@ in them turns out to be wrong, it gets corrected in a later entry.
   screen; "New dialog" brings the form back with your previous entries.
   Replies now stream word by word, and the internal end word is no longer
   shown. There is still no limit on the number of turns.
+- **"Ask everyone" in the web UI has a "Stop" button.** It works even before the
+  first word arrives, keeps what has been written so far and skips the verdict.
+- **The web UI says in your language when the model does not answer**, instead
+  of "[ERROR] LLM is not responding correctly." The message is no longer stored
+  in the history or passed on to the model, and "Retry" asks the open question
+  again. The API still returns the old text.
+- **The chat shows "…" until the first word arrives.** The cursor is in the
+  input field as soon as a chat opens (not on touch screens), Enter in the
+  opening prompt starts an AI dialogue, and the browser tab carries the name of
+  the app.
 - **Deleting a conversation from the history now asks first**
   instead of requiring a tick in a checkbox.
 

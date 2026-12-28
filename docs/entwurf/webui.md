@@ -126,6 +126,31 @@ Sechs Gradio-Fallen dabei (gemessen auf 6.34):
 - **Eine `gr.Column` als Ausgabe eines Streams** bekommt einen pulsierenden
   Rahmen um die ganze Seite; `show_progress="hidden"` nimmt ihn weg.
 
+### Warten, Ausfall, Anhalten (#112, 2026-12-28)
+
+Diese Zustände sieht nur, wer ein langsames oder totes Modell hat; mit dem
+Dummy-Backend fielen sie nie auf. Wer die WebUI prüft, bremst es deshalb einmal
+um ein paar Sekunden und lässt es einmal werfen.
+
+- **Bis zum ersten Wort steht „…" im Chat** (`waiting_bubble`). Es hängt an den
+  Yields, die es ohnehin gibt. Ein eigener Yield direkt dahinter käme im selben
+  Moment an, und der Browser verschluckt dann einen von beiden, womöglich den
+  mit dem Stop-Knopf.
+- **Ein Ausfall ist keine Antwort.** `stream()` liefert ihn als englischen Text,
+  und daran hängen API, Mail und Lab. Die WebUI übersetzt nur die Anzeige
+  (`readable_reply`) und hält den Text aus Prompt und Ablage heraus. Der Verlauf
+  endet dann mit der Frage, und „Nochmal" stellt sie erneut.
+- **„Stop" bei „Frage an alle" wartet auf kein Token.** Der parallele Broadcast
+  sieht alle 0,1 s nach dem Kill-Switch und gibt den Workern danach zusammen
+  0,2 s. Vorher hätte er bis zu fünf Sekunden *je Persona* auf sie gewartet. Im
+  Einzelchat und im AI-Dialog gilt das noch nicht (#113).
+- **Gradio steckt jedes `gr.Image` in einen Knopf.** Auf der Startseite wählt er
+  deshalb die Persona (`.select`) und heißt wie sie (`alt_text`). Die kleinen
+  Porträts tun nichts: `visibility: hidden` am Knopf und `visible` am Bild nimmt
+  sie aus der Tab-Folge, ohne sie auszublenden.
+- **Der Cursor springt per `js=` ins Eingabefeld**, und nur mit Maus: auf dem
+  Handy klappte sonst ungefragt die Tastatur auf.
+
 ### Sitzungszustand gehört in den `gr.State`, nicht ans WebUI-Objekt
 Die `WebUI` ist ein **Singleton der AppFactory** und bedient alle Browser
 gleichzeitig. Persona, Streamer, die beiden Kill-Switches und der
