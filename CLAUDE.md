@@ -299,6 +299,9 @@ meist ein Fehler, der genau so passiert ist — steht in der verlinkten Datei.
   damit eine neue Sitzung; alles rein Clientseitige gehört in `js=`.
 - **Ein ausgeliefertes Update-Dict ist verbraucht** (Gradio nimmt den `value`
   heraus) — nie zweimal yielden; der Schluss-Yield nennt den vollen Stand.
+- **Ein Ausfall des Modells ist keine Antwort (#112):** `readable_reply` zeigt ihn,
+  Prompt und Ablage bekommen ihn nie. Warten und Ausfall einmal ansehen — das
+  Dummy-Backend antwortet sofort und immer.
 - **Die Startseite hat drei Ränge (#68):** Personas groß, Orchester als flache
   Zeile, alles andere unter „Mehr". Die Akzentfarbe steht nur in
   `ui/webui_style.py`; `theme=` wirkt nur an `launch()`.

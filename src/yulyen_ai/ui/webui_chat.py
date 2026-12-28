@@ -27,7 +27,13 @@ die das Projekt teuer erkauft hat und die man beim Umbau leicht umdreht.
    RSS-Hinweis, Kompressionswarnung stehen in derselben Spalte wie eine Antwort,
    sind aber keine: Das Modell soll sie nicht als eigenes Gesagtes lesen, und
    die Ablage spiegelt die History, nicht die Anzeige. Wer eine neue
-   Hinweis-Bubble einführt, gibt sie nicht ins Kontextfenster.
+   Hinweis-Bubble einführt, gibt sie nicht ins Kontextfenster. Dasselbe gilt für
+   einen Ausfall des Modells: die Frage bleibt offen, und „Nochmal" stellt sie
+   erneut.
+
+5. **Jeder Yield vor dem ersten Token endet mit `waiting_bubble()`.** Als
+   Anhängsel an die Yields, die es ohnehin gibt — ein eigener direkt dahinter
+   käme im selben Moment an, und der Browser verwirft dann einen von beiden.
 
 **Die RSS-Schalter werden abgeleitet, nicht mitgeführt.** Vorher standen
 `rss_cache`, `rss_enabled` und `briefing_enabled` als drei Felder nebeneinander,
@@ -47,7 +53,7 @@ import gradio as gr
 
 from yulyen_ai.config.personas import get_drink
 from yulyen_ai.core.context_utils import context_near_limit, shrink_history_for_context
-from yulyen_ai.core.streaming_provider import StreamStats
+from yulyen_ai.core.streaming_provider import StreamStats, split_llm_error
 from yulyen_ai.rss.feeds import RssCache, inject_rss_context
 from yulyen_ai.rss.trigger import feeds_for_question
 from yulyen_ai.security.tinyguard import input_refused
@@ -57,7 +63,9 @@ from yulyen_ai.ui.webui_format import (
     bot_bubble,
     format_status_line,
     format_wiki_sources,
+    readable_reply,
     user_bubble,
+    waiting_bubble,
 )
 from yulyen_ai.ui.webui_layout import STREAM_OUTPUT_KEYS
 from yulyen_ai.wiki.lookup import WikiLookup, WikiSnippet, inject_wiki_context
@@ -230,7 +238,7 @@ class ChatController:
                     last_flush = now
                     yield (
                         None,
-                        chat_history + [bot_bubble(reply)],
+                        chat_history + [bot_bubble(readable_reply(self._t, reply))],
                         message_history,
                         *keep,
                         status_keep,
@@ -246,8 +254,12 @@ class ChatController:
             reply += self._t("web_stream_stopped_suffix")
 
         # Finalize: add the completed reply to the history
-        chat_history.append(bot_bubble(reply))
-        message_history.append({"role": "assistant", "content": reply})
+        chat_history.append(bot_bubble(readable_reply(self._t, reply)))
+        # Eine Fehlermeldung hat die Persona nicht gesagt: sie steht weder im
+        # nächsten Prompt noch in der Ablage. Was vorher kam, zählt als Antwort.
+        answer, failure = split_llm_error(reply)
+        if failure is None or answer:
+            message_history.append({"role": "assistant", "content": answer})
         # Jetzt — und nur jetzt — steht der Gesprächsstand fest (#59). Auch beim
         # Abbruch: die Teilantwort ist das, was der Nutzer behält, also gehört
         # sie in die Ablage. Vorher zeichnete `stream()` Versuche auf, weshalb
@@ -303,7 +315,13 @@ class ChatController:
         #    verschwinden deshalb sofort (#32).
         logging.debug("User input received (%d chars)", len(user_input))
         chat_history.append(user_bubble(user_input))
-        yield "", chat_history, llm_history, *self.wiki_source_updates([]), gr.update()
+        yield (
+            "",
+            [*chat_history, waiting_bubble()],
+            llm_history,
+            *self.wiki_source_updates([]),
+            gr.update(),
+        )
 
         # 3) Wiki hint and snippet (top hit)
         #
@@ -324,7 +342,7 @@ class ChatController:
         if wiki_hints or contexts:
             yield (
                 None,
-                chat_history,
+                [*chat_history, waiting_bubble()],
                 llm_history,
                 *self.wiki_source_updates(contexts),
                 gr.update(),
@@ -348,7 +366,7 @@ class ChatController:
             chat_history.append(bot_bubble(rss_hint))
             yield (
                 None,
-                chat_history,
+                [*chat_history, waiting_bubble()],
                 llm_history,
                 *self.wiki_sources_unchanged(),
                 gr.update(),
@@ -362,7 +380,7 @@ class ChatController:
         if self.handle_context_warning(session, llm_history, chat_history):
             yield (
                 None,
-                chat_history,
+                [*chat_history, waiting_bubble()],
                 llm_history,
                 *self.wiki_sources_unchanged(),
                 gr.update(),
@@ -420,16 +438,17 @@ class ChatController:
 
     # ---------- Senden ⇄ Stop (#35) ----------
     def answer_tool_updates(self, history: list[Message] | None) -> tuple:
-        """„Vorlesen" und „Nochmal" — nur da, wenn es eine Antwort gibt.
+        """„Vorlesen" und „Nochmal" — nur da, wenn sie etwas tun können.
 
-        Beide beziehen sich auf die letzte Antwort. Vorher standen sie schon im
-        leeren Gespräch, und ein Klick brachte bloß eine Warnung.
+        „Vorlesen" braucht eine Antwort. „Nochmal" gibt es auch bei einer
+        offenen Frage: dann ist das Modell ausgefallen.
         """
-        last = history[-1] if history else {}
-        answered = last.get("role") == "assistant"
+        role = history[-1].get("role") if history else None
         return (
-            gr.update(visible=answered and self.read_aloud, interactive=True),
-            gr.update(visible=answered, interactive=True),
+            gr.update(
+                visible=role == "assistant" and self.read_aloud, interactive=True
+            ),
+            gr.update(visible=role in ("assistant", "user"), interactive=True),
         )
 
     @staticmethod
@@ -538,6 +557,9 @@ class ChatController:
     ) -> Iterator[tuple]:
         """Letzte Antwort verwerfen und mit identischem Kontext neu streamen.
 
+        Endet der Verlauf mit einer Frage, ist das Modell ausgefallen: dann gibt
+        es nichts zu verwerfen, die Frage geht einfach noch einmal hinaus.
+
         Varianz kommt allein aus der Temperatur der Persona — es wird nichts am
         Prompt gedreht. Die Quellen bleiben aus demselben Grund stehen: gleicher
         Kontext, gleiche Snippets (#32).
@@ -550,17 +572,20 @@ class ChatController:
             yield gr.update(), chat_history, llm_history, *keep, gr.update()
             return
 
-        if not llm_history or llm_history[-1].get("role") != "assistant":
+        last_role = llm_history[-1].get("role") if llm_history else None
+        if last_role not in ("assistant", "user"):
             gr.Warning(self._t("web_regenerate_nothing"))
             yield gr.update(), chat_history, llm_history, *keep, gr.update()
             return
 
-        llm_history.pop()
+        if last_role == "assistant":
+            llm_history.pop()
         # In der Anzeige ist die Antwort die letzte Bot-Zeile; Wiki-/Briefing-Hints
         # sind ebenfalls Bot-Zeilen, stehen aber davor und bleiben stehen.
         if chat_history and chat_history[-1].get("role") == "assistant":
             chat_history.pop()
-        yield gr.update(), chat_history, llm_history, *keep, gr.update()
+        waiting = [*chat_history, waiting_bubble()]
+        yield gr.update(), waiting, llm_history, *keep, gr.update()
 
         # gr.update() statt None: ein noch nicht abgeschickter Entwurf im
         # Eingabefeld soll durch das Neuerzeugen nicht verloren gehen.
@@ -588,7 +613,7 @@ class ChatController:
         # Kein Wiki im Spiel — die Quellen der vorigen Antwort sind hier hinfällig.
         yield (
             gr.update(),
-            chat_history,
+            [*chat_history, waiting_bubble()],
             llm_history,
             *self.wiki_source_updates([]),
             gr.update(),
@@ -610,7 +635,8 @@ class ChatController:
         hint = self._rss_hint(session.bot, self.rss_cache.feed_names, result.dropped)
         if hint:
             chat_history.append(bot_bubble(hint))
-            yield None, chat_history, llm_history, *keep, gr.update()
+            waiting = [*chat_history, waiting_bubble()]
+            yield None, waiting, llm_history, *keep, gr.update()
 
         if not result:
             chat_history.append(bot_bubble(self._t("briefing_empty")))
@@ -620,6 +646,7 @@ class ChatController:
         llm_history.append({"role": "user", "content": briefing_prompt})
 
         if self.handle_context_warning(session, llm_history, chat_history):
-            yield None, chat_history, llm_history, *keep, gr.update()
+            waiting = [*chat_history, waiting_bubble()]
+            yield None, waiting, llm_history, *keep, gr.update()
 
         yield from self.stream_reply(session, llm_history, chat_history)

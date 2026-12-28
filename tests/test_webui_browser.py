@@ -258,6 +258,40 @@ def test_a_persona_answers_and_the_tokens_arrive_in_the_browser(page):
     expect(page.get_by_text("ECHO: Hallo Welt")).to_be_visible(timeout=30_000)
 
 
+def test_the_portrait_opens_the_chat_and_the_cursor_is_in_the_input(page):
+    """Das Bild sieht klickbar aus; danach soll man lostippen können."""
+    page.locator(".persona-img img").first.click()
+    field = page.get_by_role("textbox", name="Nachricht")
+    expect(field).to_be_focused(timeout=15_000)
+
+    page.keyboard.type("Ohne Klick")
+    page.keyboard.press("Enter")
+
+    # Bis zum ersten Wort steht ein Zeichen da, danach die Antwort.
+    bot = page.locator(".chat [data-testid=bot]")
+    expect(bot).to_have_text("…", timeout=5_000)
+    expect(bot).to_contain_text("ECHO: Ohne Klick", timeout=30_000)
+    # Das Porträt im Kopf tut nichts, also ist es auch kein Knopf.
+    expect(page.get_by_role("button", name="LEAH")).to_have_count(0)
+
+
+def test_on_a_touch_screen_the_keyboard_stays_down(browser, live_app):
+    context = browser.new_context(
+        locale="en-US",
+        viewport={"width": 390, "height": 844},
+        has_touch=True,
+        is_mobile=True,
+    )
+    try:
+        page = context.new_page()
+        page.goto(live_app.url, wait_until="domcontentloaded")
+        _pick_persona(page)
+        page.wait_for_timeout(1_200)  # so lange versucht es das Skript höchstens
+        expect(page.get_by_placeholder("Schreibe…")).not_to_be_focused()
+    finally:
+        context.close()
+
+
 def test_the_send_button_turns_into_stop_while_streaming(page):
     """#35: der Tausch reist in denselben Yields mit, nicht als Folge-Event.
 
@@ -350,7 +384,7 @@ def test_a_dialog_can_be_stopped_and_stays_readable(page):
     _choose(page, "Persona A", "LEAH")
     _choose(page, "Persona B", "PETER")
     page.get_by_label("Start-Prompt").fill("Plant ein Picknick")
-    page.get_by_role("button", name="Dialog starten").click()
+    page.get_by_label("Start-Prompt").press("Enter")
 
     bubbles = page.locator(".chat [data-testid='bot']")
     expect(bubbles.nth(2)).to_contain_text("LEAH", timeout=30_000)
@@ -535,6 +569,27 @@ def test_ask_all_streams_an_answer_from_every_persona(page):
     expect(question).to_be_editable(timeout=30_000)
 
 
+def test_ask_all_can_be_stopped_and_asked_again(page):
+    page.get_by_role("button", name="Frage stellen", exact=False).first.click()
+    question = page.get_by_role("textbox", name="Frage an alle")
+    expect(question).to_be_focused(timeout=15_000)
+    page.keyboard.type("Eine Frage " + "mit vielen Worten " * 20)
+    page.keyboard.press("Enter")
+
+    results = page.locator(".prose.ask-all-results")
+    expect(results).to_contain_text("ECHO:", timeout=15_000)
+    page.get_by_role("button", name="Stop").click()
+
+    # Ganz käme die Antwort erst nach rund acht Sekunden.
+    expect(results.get_by_text("[abgebrochen]")).to_have_count(4, timeout=4_000)
+    expect(page.get_by_role("button", name="Stop")).to_have_count(0)
+    expect(page.get_by_role("button", name="Senden")).to_be_visible()
+
+    question.fill("Noch eine")
+    question.press("Enter")
+    expect(results.get_by_text("ECHO: Noch eine")).to_have_count(4, timeout=30_000)
+
+
 # ---- Verlauf mit Ablage (#25/#54) -----------------------------------------
 
 
@@ -577,7 +632,7 @@ def test_a_conversation_can_be_reopened_and_continued_from_the_history(
 
         page.get_by_role("button", name="Zur Auswahl").click()
         _open_history(page)
-        page.get_by_label("Gespräch").click()
+        page.get_by_label("Gespräch", exact=True).click()
         page.get_by_role("option", name=re.compile("Merke dir das")).first.click()
         page.get_by_role("button", name="Öffnen ▶").click()
 
@@ -613,7 +668,7 @@ def test_the_history_export_delivers_a_markdown_file(browser, recording_app):
 
         page.get_by_role("button", name="Zur Auswahl").click()
         _open_history(page)
-        page.get_by_label("Gespräch").click()
+        page.get_by_label("Gespräch", exact=True).click()
         page.get_by_role("option", name=re.compile("Sichere mich")).first.click()
         expect(page.get_by_text("ECHO: Sichere mich")).to_be_visible(timeout=15_000)
         page.get_by_role("button", name="Als Markdown", exact=False).click()
@@ -639,7 +694,7 @@ def test_deleting_asks_first_and_only_for_the_chosen_conversation(
         delete = page.get_by_role("button", name="Löschen 🗑")
         question = page.get_by_text("Dieses Gespräch endgültig löschen?")
         expect(delete).to_be_disabled()
-        page.get_by_label("Gespräch").click()
+        page.get_by_label("Gespräch", exact=True).click()
         page.get_by_role("option", name=re.compile("Lösch mich")).first.click()
 
         delete.click()
@@ -652,7 +707,7 @@ def test_deleting_asks_first_and_only_for_the_chosen_conversation(
         page.get_by_role("button", name="Ja, löschen").click()
         expect(page.get_by_text("Gespräch gelöscht.")).to_be_visible(timeout=15_000)
         expect(delete).to_be_disabled()
-        page.get_by_label("Gespräch").click()
+        page.get_by_label("Gespräch", exact=True).click()
         expect(page.get_by_role("option", name=re.compile("Lösch mich"))).to_have_count(
             0
         )
@@ -661,23 +716,25 @@ def test_deleting_asks_first_and_only_for_the_chosen_conversation(
 # ---- Startseite (#68) ------------------------------------------------------
 
 
-def test_on_a_phone_the_personas_stand_in_pairs(browser, live_app):
+@pytest.mark.parametrize("width", [390, 820], ids=["handy", "tablet"])
+def test_on_small_screens_the_personas_stand_in_pairs(browser, live_app, width):
     """Zu zweit nebeneinander, ohne dass die Seite seitlich scrollt."""
     context = browser.new_context(
-        locale="en-US", viewport={"width": 390, "height": 844}
+        locale="en-US", viewport={"width": width, "height": 1100}
     )
     try:
         page = context.new_page()
         page.goto(live_app.url, wait_until="domcontentloaded")
         boxes = []
-        for name in ("LEAH", "DORIS", "PETER"):
+        for name in ("LEAH", "DORIS", "PETER", "POPCORN"):
             button = page.get_by_role("button", name=f"{name} wählen")
             expect(button).to_be_visible(timeout=30_000)
             boxes.append(button.bounding_box())
-        leah, doris, peter = boxes
+        leah, doris, peter, popcorn = boxes
         assert leah["y"] == pytest.approx(doris["y"], abs=2)
+        assert peter["y"] == pytest.approx(popcorn["y"], abs=2)
         assert peter["y"] > leah["y"] + 50
-        assert page.evaluate("document.documentElement.scrollWidth") <= 390
+        assert page.evaluate("document.documentElement.scrollWidth") <= width
     finally:
         context.close()
 

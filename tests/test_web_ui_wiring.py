@@ -248,6 +248,39 @@ def test_an_endless_dialog_does_not_lock_out_other_browsers(wired):
     assert limits == [None]
 
 
+def test_enter_starts_the_dialog_like_the_button(wired):
+    """Beides an *einem* Event: sonst liefen zwei Dialoge nebeneinander her."""
+    starts = [
+        {target for target, _event in fn.targets}
+        for name, fn in _named_events(wired)
+        if name == "run"
+    ]
+    assert starts == [
+        {
+            wired.components["self_talk_start_btn"]._id,
+            wired.components["self_talk_prompt"]._id,
+        }
+    ]
+
+
+def test_the_portrait_chooses_its_persona(wired):
+    """Gradio macht aus dem Bild einen Knopf — der muss auch etwas tun."""
+    portraits = dict(wired.components["persona_portraits"])
+    assert portraits
+    for key, portrait in portraits.items():
+        fns = [
+            fn.fn
+            for fn in wired.demo.fns.values()
+            if any(target == portrait._id for target, _event in fn.targets)
+        ]
+        assert [fn.keywords["key"] for fn in fns] == [key]
+        assert portrait.alt_text.lower() == key
+
+
+def test_the_tab_carries_the_name_of_the_app(wired):
+    assert wired.demo.title == wired.ui.texts["project_name"]
+
+
 def test_the_way_back_cancels_every_stream(wired):
     """Ein Rückweg für alle Seiten — also muss er auch jeden Stream abbrechen."""
     back_id = wired.components["back_btn"]._id

@@ -159,6 +159,22 @@ def card_icon_html(name: str) -> str:
     )
 
 
+# Ins Eingabefeld springen, sobald eine Seite mit einem offen ist. Nur mit Maus:
+# auf dem Handy klappte sonst ungefragt die Tastatur über das halbe Bild.
+FOCUS_INPUT_JS = """() => {
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+    let tries = 20;
+    const focus = () => {
+        const field = [...document.querySelectorAll(
+            ".chat-input-row textarea, .chat-input-row input"
+        )].find((el) => el.offsetParent && !el.disabled);
+        if (field) field.focus();
+        else if (tries-- > 0) setTimeout(focus, 50);
+    };
+    focus();
+}"""
+
+
 def _compact_card(icon: str, title: str, description: str, label: str) -> gr.Button:
     """Eine flache Karte der Startseite: Icon, Text, Knopf in einer Zeile.
 
@@ -190,6 +206,7 @@ PERSONA_OUTPUT_KEYS = (
     "ask_all_results",
     "ask_all_question",
     "ask_all_submit",
+    "ask_all_stop_btn",
     "ask_all_status",
     "self_talk_group",
     "self_talk_status",
@@ -244,6 +261,7 @@ ASK_ALL_OUTPUT_KEYS = (
     "ask_all_status",
     "ask_all_results",
     "ask_all_submit",
+    "ask_all_stop_btn",
     "ask_all_sources_accordion",
     "ask_all_sources_md",
 )
@@ -322,6 +340,7 @@ def build_ui(
     orchestra_hint,
     persona_btn_suffix,
     input_placeholder,
+    input_label,
     back_label,
     send_button_label,
     ask_all_button_label,
@@ -381,7 +400,7 @@ def build_ui(
     # eine Analytics-Meldung an Hugging Face — nicht-daemonische Threads, die
     # bei gestörtem Netz auch einen abgebrochenen Start minutenlang festhalten
     # (docs/entwurf/webui.md, „Gradios Telemetrie ist aus").
-    with gr.Blocks(analytics_enabled=False) as demo:
+    with gr.Blocks(title=project_title, analytics_enabled=False) as demo:
         selected_persona_state = gr.Textbox(value="", visible=False)
 
         gr.HTML(f"<style>{PAGE_CSS}</style>", elem_classes="page-css")
@@ -426,16 +445,21 @@ def build_ui(
             gr.Markdown(f"## {solo_title}\n{choose_persona_txt}")
             with gr.Row(elem_classes=["card-row", "solo-row"], equal_height=True):
                 persona_buttons = []
+                persona_portraits = []
                 for key, p in persona_info.items():
                     with gr.Column(scale=1, min_width=170):
                         with gr.Group(elem_classes="persona-card"):
-                            gr.Image(
+                            # Gradio macht aus dem Bild einen Knopf; also wählt
+                            # er auch, und `alt_text` gibt ihm einen Namen.
+                            portrait = gr.Image(
                                 persona_thumbnail_path_fn(p["name"]),
+                                alt_text=p["name"],
                                 show_label=False,
                                 container=False,
                                 buttons=[],
                                 elem_classes="persona-img",
                             )
+                            persona_portraits.append((key, portrait))
                             # Das Modell steht nur dort, wo es vom Default
                             # abweicht — sonst wäre es auf jeder Karte Rauschen.
                             solo_model = solo_models.get(key)
@@ -576,7 +600,9 @@ def build_ui(
                 elem_classes="tts-audio",
             )
             with gr.Row(elem_classes="chat-input-row"):
+                # Unsichtbar, aber ein Screenreader sagt sonst nur „Textbox".
                 input_box = gr.Textbox(
+                    label=input_label,
                     show_label=False,
                     container=False,
                     placeholder=input_placeholder,
@@ -659,6 +685,7 @@ def build_ui(
             # Auswahl darunter ein; Vorschau, Öffnen, Export und Löschen hängen
             # unverändert am selben Dropdown.
             history_search = gr.Textbox(
+                label=history_search_placeholder,
                 show_label=False,
                 container=False,
                 placeholder=history_search_placeholder,
@@ -700,6 +727,7 @@ def build_ui(
                 for p in persona_info.values():
                     gr.Image(
                         persona_thumbnail_path_fn(p["name"]),
+                        alt_text=p["name"],
                         show_label=False,
                         container=False,
                         buttons=[],
@@ -707,6 +735,7 @@ def build_ui(
                     )
             with gr.Row(elem_classes="chat-input-row"):
                 ask_all_question = gr.Textbox(
+                    label=ask_all_title,
                     show_label=False,
                     container=False,
                     placeholder=ask_all_input_placeholder,
@@ -715,6 +744,10 @@ def build_ui(
                 )
                 ask_all_submit = gr.Button(
                     send_button_label, variant="primary", scale=1, min_width=110
+                )
+                # Nimmt den Platz von „Senden" ein, solange die Runde läuft.
+                ask_all_stop_btn = gr.Button(
+                    stop_label, variant="stop", visible=False, scale=1, min_width=110
                 )
             # Opt-in, Default aus: das Fazit (#27) kostet einen vollen
             # Modelllauf am Ende der Runde. Bewusst kein Config-Schalter
@@ -766,6 +799,7 @@ def build_ui(
         "send_btn": send_btn,
         "back_btn": back_btn,
         "persona_buttons": persona_buttons,
+        "persona_portraits": persona_portraits,
         "history_state": history_state,
         "user_state": user_state,
         "conversation_state": conversation_state,
@@ -794,6 +828,7 @@ def build_ui(
         "ask_all_results": ask_all_results,
         "ask_all_question": ask_all_question,
         "ask_all_submit": ask_all_submit,
+        "ask_all_stop_btn": ask_all_stop_btn,
         "ask_all_status": ask_all_status,
         "ask_all_moderator_check": ask_all_moderator_check,
         "ask_all_card_btn": ask_all_card_btn,

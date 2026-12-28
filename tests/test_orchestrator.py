@@ -267,6 +267,36 @@ def test_parallel_broadcast_external_stop_event_stops_workers():
     assert not _broadcast_worker_threads()
 
 
+def test_the_kill_switch_works_before_the_first_token():
+    """Das Modell lädt noch — kein Worker kommt dazu, den Schalter zu prüfen."""
+    release = threading.Event()
+
+    class _SilentFactory:
+        def get_streamer_for_orchestra(self, persona: str):
+            class _Streamer:
+                def stream(self, messages):
+                    release.wait(20)
+                    yield "zu spät"
+
+            return _Streamer()
+
+    stop = threading.Event()
+    stop.set()
+    started = time.monotonic()
+    try:
+        events = list(
+            iter_broadcast_events_parallel(
+                _SilentFactory(), "Ping", ["Alpha", "Beta"], stop_event=stop
+            )
+        )
+        took = time.monotonic() - started
+    finally:
+        release.set()
+
+    assert events == []
+    assert took < 3
+
+
 # ---- Ask-All zeichnet nicht auf (#77) -------------------------------------
 
 

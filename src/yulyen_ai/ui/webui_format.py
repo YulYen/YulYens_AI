@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from yulyen_ai.core.context_utils import approx_token_count
 from yulyen_ai.core.context_utils import threshold as CONTEXT_FILL_WARN_RATIO
+from yulyen_ai.core.streaming_provider import split_llm_error
 from yulyen_ai.wiki.lookup import WikiSnippet, format_snippet_meta
 
 if TYPE_CHECKING:
@@ -73,6 +74,24 @@ def bubble_text(message: Any) -> str:
 def bot_bubble(text: str) -> ChatMessage:
     """Eine Bot-Bubble. Auch für Hinweise, die nie ins Kontextfenster gehen."""
     return {"role": "assistant", "content": text}
+
+
+def waiting_bubble() -> ChatMessage:
+    """Steht im Chat, bis das erste Wort kommt — sonst sieht er tot aus."""
+    return bot_bubble("…")
+
+
+def readable_reply(t: Any, reply: str) -> str:
+    """Eine Antwort, wie sie im Browser steht: Ausfälle in der Sprache der UI.
+
+    `stream()` liefert einen Ausfall als englischen Text für Log, API und Lab.
+    Sagt er Genaueres (etwa, welcher Schalter falsch steht), bleibt das stehen.
+    """
+    answer, failure = split_llm_error(reply)
+    if failure is None:
+        return reply
+    notice = f"⚠️ {failure or t('web_model_silent')}"
+    return f"{answer}\n\n{notice}" if answer else notice
 
 
 def user_bubble(text: str) -> ChatMessage:

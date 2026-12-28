@@ -331,7 +331,8 @@ class WebUI:
             "ask_all_group": gr.update(visible=False),
             "ask_all_results": gr.update(value="", visible=False),
             "ask_all_question": gr.update(value="", interactive=True),
-            "ask_all_submit": gr.update(interactive=True),
+            "ask_all_submit": gr.update(visible=True, interactive=True),
+            "ask_all_stop_btn": gr.update(visible=False),
             "ask_all_status": gr.update(value="", visible=False),
             "self_talk_group": gr.update(visible=False),
             "self_talk_status": gr.update(value="", visible=False),
@@ -821,6 +822,7 @@ class WebUI:
         back_label = ui.get("web_back_button", "← Zur Auswahl")
         send_button_label = ui.get("send_button")
         input_placeholder = str(ui.get("input_placeholder", ""))
+        input_label = ui.get("input_label", "Nachricht")
         persona_btn_suffix = ui.get("persona_button_suffix")
         ask_all_button_label = ui.get("ask_all_button_label", "Frage an alle")
         ask_all_title = ui.get("ask_all_title", "Frage an alle Personas")
@@ -898,6 +900,7 @@ class WebUI:
             orchestra_hint=self._orchestra_hint(),
             persona_btn_suffix=persona_btn_suffix,
             input_placeholder=input_placeholder,
+            input_label=input_label,
             back_label=back_label,
             send_button_label=send_button_label,
             ask_all_button_label=ask_all_button_label,

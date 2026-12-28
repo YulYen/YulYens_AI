@@ -153,7 +153,8 @@ strongest — as its own section below the personas. The catch is in the label:
 **this costs one complete extra model run**, which is why it stays off until
 you tick it. Very long answers are trimmed for the verdict (visible as
 "[…truncated]" in the prompt) so four verbose personas cannot blow the context
-window. Cancelling the round with "← Back to selection" cancels the verdict too.
+window. If you halt the round with “Stop ⏹”, you keep what is there so far and
+the verdict is skipped.
 
 Additionally, `ui.type` can be set to `null` to operate the API exclusively. The web UI also supports an optional Gradio share link (`ui.web.share: true`). Its credentials come from the `ui.web.auth` section — which applies **whether or not a share link is active** (see "Sign-in"). The former `ui.web.share_auth` is gone since 4.0; if it is still in the config, the start stops.
 
@@ -162,14 +163,21 @@ Additionally, `ui.type` can be set to `null` to operate the API exclusively. The
 While a reply is being generated, a **“Stop ⏹”** button takes the place of the send
 button in the web UI. Clicking it ends generation immediately and **keeps the partial
 answer** in the history, marked with `…[stopped]` — you usually stop precisely
-because the opening already tells you where this is going. Stop is token-accurate in
-the single chat, for the briefing and in the AI dialog.
+because the opening already tells you where this is going. In the single chat, for the
+briefing and in the AI dialog, Stop takes effect at the next word; while the persona is
+still waiting for its first one, it takes until then. In “Ask everyone” it takes effect
+immediately even during that time.
+
+Until the first word arrives the chat shows “…”. If the model does not answer at all,
+it says “⚠️ The model is not responding. Is Ollama running?” — that message is not part
+of the conversation and does not end up in the history.
 
 **“Retry 🔄”** discards the last answer and has the same question answered again.
 The context stays untouched — the variation comes purely from the persona's
 temperature, so POPCORN (0.7) varies far more than PETER (0.1). Wiki and briefing
 hints above the answer stay in place. “Retry” and “Read aloud” appear as soon as
-there is an answer.
+there is an answer; “Retry” also after the model has failed, and then asks the open
+question again.
 
 ## AI dialog (self-talk)
 
@@ -323,7 +331,7 @@ The username is recorded with every conversation in the store. The login applies
 ## Web UI conveniences
 
 - **Light and dark mode:** A button in the top right always offers the *other* mode (“🌙 Dark” while light, “☀️ Light” while dark). The switch happens in the browser: no reload, and the running conversation, the selected persona and any typed but unsent text stay where they are. The choice is stored in the browser and still applies on your next visit.
-- **A start page you can read at a glance:** The personas come first, large and with their portraits; below them, as flat rows, the orchestra functions (“AI Dialog”, “Ask everyone”, and “History” when conversations are stored). What you do not need on a first visit, the guest persona and the model choice, is folded away under “More”. On a phone the personas stand in pairs.
+- **A start page you can read at a glance:** The personas come first, large and with their portraits; below them, as flat rows, the orchestra functions (“AI Dialog”, “Ask everyone”, and “History” when conversations are stored). What you do not need on a first visit, the guest persona and the model choice, is folded away under “More”. On a phone or tablet the personas stand in pairs. A click on the portrait chooses the persona just like the button below it, and you can start typing right away.
 - **The way back is always top left:** “← Back to selection” sits in the same place on every page.
 - **The input stays on screen:** The chat takes the space the window offers, on a desktop and on a phone; a small header shows who you are talking to and on which model.
 - **Copy an answer:** Every chat message carries a copy icon.

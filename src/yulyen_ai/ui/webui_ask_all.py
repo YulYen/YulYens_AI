@@ -17,6 +17,8 @@ passiert:
    der Schluss-Yield gibt die Eingabe wieder frei, komme was wolle.
 4. **Wiki-Hinweis und Quellen reisen in jedem Yield mit (#32a)** — sie
    entstehen einmal vorab, und ein Yield ohne sie blendete sie wieder aus.
+5. **„Stop" lässt stehen, was schon da ist** — auch das Fazit unterbleibt dann.
+   Eine Persona, deren Modell ausfiel, geht nicht ins Fazit ein.
 
 Aufgezeichnet wird nichts (#77).
 
@@ -41,10 +43,15 @@ from yulyen_ai.core.orchestrator import (
     iter_broadcast_events,
     iter_broadcast_events_parallel,
 )
+from yulyen_ai.core.streaming_provider import split_llm_error
 from yulyen_ai.security.tinyguard import input_refused
 from yulyen_ai.ui.session import SessionContext
 from yulyen_ai.ui.webui_chat import STREAM_FLUSH_INTERVAL_S
-from yulyen_ai.ui.webui_format import format_ask_all_results, format_wiki_sources
+from yulyen_ai.ui.webui_format import (
+    format_ask_all_results,
+    format_wiki_sources,
+    readable_reply,
+)
 from yulyen_ai.wiki.lookup import WikiLookup, inject_wiki_context
 
 if TYPE_CHECKING:
@@ -75,7 +82,11 @@ class AskAllController:
 
     @staticmethod
     def cancel(session: SessionContext) -> None:
-        """Stoppt die Worker einer laufenden Runde dieser Sitzung (falls vorhanden)."""
+        """Stoppt die laufende Runde dieser Sitzung, falls es eine gibt.
+
+        Für „Stop" wie für den Weg zurück; die Knöpfe stellt bei „Stop" der
+        letzte Yield der Runde zurück.
+        """
         stop = session.ask_all_stop
         if stop is not None:
             stop.set()
@@ -96,10 +107,9 @@ class AskAllController:
         Wiki-Lookup passiert einmal vorab, das Ergebnis muss danach in jedem
         Update wieder mitgeschickt werden (#32a).
 
-        Der Default ist der **laufende** Broadcast: Eingabe und Senden
-        gesperrt. Beides hängt an `editable` und lässt sich nicht einzeln
-        setzen — ein Senden-Knopf, der während der Runde wach aussieht, tut
-        beim Klick nichts.
+        Der Default ist der **laufende** Broadcast: Eingabe gesperrt, „Stop" an
+        der Stelle von „Senden". Alles drei hängt an `editable` und lässt sich
+        nicht einzeln setzen.
         """
         return (
             gr.update(
@@ -110,7 +120,8 @@ class AskAllController:
             ),
             gr.update(value=status, visible=bool(status)),
             gr.update(value=results_md, visible=bool(results_md)),
-            gr.update(interactive=editable and self.enabled),
+            gr.update(visible=editable, interactive=self.enabled),
+            gr.update(visible=not editable),
             gr.update(visible=bool(sources_md)),
             gr.update(value=sources_md),
         )
@@ -147,6 +158,9 @@ class AskAllController:
         # hineinstreamen; gedrosselt, damit nicht jedes Token den kompletten
         # Markdown-Block über den Socket schickt.
         replies = {name: "…" for name in get_all_persona_names()}
+        # Der Schalter steht vor dem ersten Yield: ab da zeigt die Seite „Stop".
+        stop = threading.Event()
+        session.ask_all_stop = stop
         yield self.state(
             question,
             format_ask_all_results(replies),
@@ -178,12 +192,6 @@ class AskAllController:
                 sources_md=sources_md,
             )
 
-        # Der Kill-Switch gilt in beiden Zweigen: der sequenzielle Broadcast
-        # kennt ihn zwar nicht, das Fazit danach (#27) aber schon — sonst liefe
-        # ein zusätzlicher Modelllauf weiter, nachdem der Nutzer abgebrochen hat.
-        stop = threading.Event()
-        session.ask_all_stop = stop
-
         # Parallel: alle Personas streamen gleichzeitig in ihre Sektionen;
         # sequenzieller Fallback per ui.ask_all.parallel: false.
         if self.parallel:
@@ -202,13 +210,20 @@ class AskAllController:
         # gezeigt wird — also ein paar Mal pro Sekunde statt einmal pro Token.
         parts: dict[str, list[str]] = {name: [] for name in replies}
         finished: set[str] = set()
+        failed: set[str] = set()
         last_flush = 0.0
         for event in events_iter:
+            # Zuerst: nach einem Abbruch meldet ein Worker seine halbe Antwort
+            # als fertig.
+            if stop.is_set():
+                break
             persona = event["persona"]
             if event["type"] == "done":
                 # Der fertige Text ist der maßgebliche — er ist gestrippt.
-                replies[persona] = event["reply"] or "…"
+                replies[persona] = readable_reply(self._t, event["reply"]) or "…"
                 finished.add(persona)
+                if split_llm_error(event["reply"])[1] is not None:
+                    failed.add(persona)
             else:
                 parts.setdefault(persona, []).append(event["token"])
 
@@ -216,7 +231,7 @@ class AskAllController:
             if event["type"] == "done" or now - last_flush >= STREAM_FLUSH_INTERVAL_S:
                 for name, chunks in parts.items():
                     if name not in finished and chunks:
-                        replies[name] = "".join(chunks)
+                        replies[name] = readable_reply(self._t, "".join(chunks))
                 last_flush = now
                 yield self.state(
                     question,
@@ -224,6 +239,15 @@ class AskAllController:
                     status=wiki_status,
                     sources_md=sources_md,
                 )
+
+        # Schließt den Stream der sequenziellen Runde; die parallele endet selbst.
+        close = getattr(events_iter, "close", None)
+        if close is not None:
+            close()
+        if stop.is_set():
+            for name in replies.keys() - finished:
+                partial = "".join(parts[name]) + self._t("web_stream_stopped_suffix")
+                replies[name] = partial.strip()
 
         # Das Fazit läuft *nach* der Runde und nur auf Wunsch (#27): es kostet
         # einen vollen Modelllauf. Bricht der Nutzer ab, bleibt der Text stehen,
@@ -237,11 +261,12 @@ class AskAllController:
             verdict_parts: list[str] = []
             last_flush = 0.0
             try:
+                answered = {n: r for n, r in replies.items() if n not in failed}
                 for event in iter_verdict(
-                    self.factory, question, replies, stop_event=stop
+                    self.factory, question, answered, stop_event=stop
                 ):
                     if event["type"] == "done":
-                        verdict = event["reply"]
+                        verdict = readable_reply(self._t, event["reply"])
                     else:
                         verdict_parts.append(event["token"])
 
@@ -269,7 +294,8 @@ class AskAllController:
                 # Antworten für einen Fehler im Nachspann.
                 logging.exception("Ask-All: das Fazit ist fehlgeschlagen")
 
-        session.ask_all_stop = None
+        if session.ask_all_stop is stop:
+            session.ask_all_stop = None
         # Broadcast fertig: Eingabe und Senden wieder freigeben für Folgefragen
         yield self.state(
             question,

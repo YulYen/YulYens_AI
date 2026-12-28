@@ -25,6 +25,7 @@ import gradio as gr
 
 from yulyen_ai.ui.webui_layout import (
     ASK_ALL_OUTPUT_KEYS,
+    FOCUS_INPUT_JS,
     HISTORY_OUTPUT_KEYS,
     PERSONA_OUTPUT_KEYS,
     SELF_TALK_OUTPUT_KEYS,
@@ -82,8 +83,15 @@ def bind_events(
         fn=ui._on_page_load, inputs=[], outputs=[user_state], queue=False
     )
 
+    # Alles, was eine Seite mit Eingabefeld öffnet, setzt danach den Cursor
+    # hinein. `fn=None`: das läuft nur im Browser.
+    def then_focus_input(event: Any) -> None:
+        event.then(fn=None, js=FOCUS_INPUT_JS)
+
+    portraits = dict(components["persona_portraits"])
     for key, btn in components["persona_buttons"]:
-        btn.click(
+        chosen = gr.on(
+            triggers=[btn.click, portraits[key].select],
             fn=partial(
                 ui._on_persona_selected,
                 key=key,
@@ -94,6 +102,7 @@ def bind_events(
             outputs=persona_outputs,
             queue=False,
         )
+        then_focus_input(chosen)
 
     # Profi-Option: .change feuert nur bei Nutzer-Interaktion, nicht beim
     # Initialwert; bewusst außerhalb der PERSONA_OUTPUT_KEYS gehalten.
@@ -160,11 +169,13 @@ def bind_events(
     )
 
     if ask_all_card_btn is not None:
-        ask_all_card_btn.click(
-            fn=ui._on_show_ask_all,
-            inputs=[session_state],
-            outputs=persona_outputs,
-            queue=False,
+        then_focus_input(
+            ask_all_card_btn.click(
+                fn=ui._on_show_ask_all,
+                inputs=[session_state],
+                outputs=persona_outputs,
+                queue=False,
+            )
         )
 
     if components["history_card_btn"] is not None:
@@ -193,7 +204,7 @@ def bind_events(
         queue=False,
     )
 
-    components["history_open_btn"].click(
+    history_opened = components["history_open_btn"].click(
         fn=partial(
             ui._on_history_open,
             persona_info=persona_info,
@@ -203,6 +214,7 @@ def bind_events(
         outputs=persona_outputs,
         queue=False,
     )
+    then_focus_input(history_opened)
 
     components["history_export_btn"].click(
         fn=ui._on_history_export,
@@ -237,7 +249,7 @@ def bind_events(
         queue=False,
     )
 
-    components["guest_start_btn"].click(
+    guest_started = components["guest_start_btn"].click(
         fn=partial(
             ui._on_start_guest,
             input_placeholder=input_placeholder,
@@ -252,6 +264,7 @@ def bind_events(
         outputs=persona_outputs,
         queue=False,
     )
+    then_focus_input(guest_started)
 
     if self_talk_card_btn is not None:
         self_talk_card_btn.click(
@@ -268,7 +281,8 @@ def bind_events(
         self_talk_persona_b,
         self_talk_prompt,
     ]
-    self_talk_evt = self_talk_start_btn.click(
+    self_talk_evt = gr.on(
+        triggers=[self_talk_start_btn.click, self_talk_prompt.submit],
         fn=ui.self_talk.run,
         inputs=self_talk_inputs,
         outputs=self_talk_outputs,
@@ -310,6 +324,11 @@ def bind_events(
         ],
         outputs=ask_all_outputs,
         queue=True,
+    )
+
+    # Wie im Einzelchat ohne `cancels`: die Teilantworten bleiben stehen.
+    components["ask_all_stop_btn"].click(
+        fn=ui.ask_all.cancel, inputs=[session_state], outputs=[], queue=False
     )
 
     # Der Weg zurück bricht laufende Streams aktiv ab (#2): das Schließen

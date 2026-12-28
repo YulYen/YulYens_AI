@@ -3,8 +3,11 @@
 import logging
 import sys
 import threading
+import time
 import types
+from contextlib import contextmanager
 from datetime import datetime
+from itertools import count
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import ANY, Mock, patch
@@ -17,7 +20,7 @@ from tests.doubles import factory_double, store_double, streamer_double
 from yulyen_ai.auth import build_auth_provider
 from yulyen_ai.config.texts import Texts
 from yulyen_ai.core.context_injection import is_injected, prompt_only
-from yulyen_ai.core.streaming_provider import StreamStats
+from yulyen_ai.core.streaming_provider import LLM_ERROR_MESSAGE, StreamStats
 from yulyen_ai.rss.feeds import RssCache, RssItem
 from yulyen_ai.ui.session import SessionContext
 from yulyen_ai.ui.web_ui import WebUI
@@ -735,6 +738,94 @@ def test_a_broken_verdict_does_not_take_the_round_with_it():
     assert session.ask_all_stop is None
 
 
+def _ask_all_named(updates) -> dict:
+    return dict(zip(ASK_ALL_OUTPUT_KEYS, updates, strict=True))
+
+
+@contextmanager
+def _personas_answer(web_ui, **streams):
+    """Die echte parallele Runde; je Persona eine Funktion, die Token liefert."""
+
+    def _streamer_for(persona):
+        double = streamer_double()
+        # Wie der echte Stream ein Generator: der Worker schließt ihn am Ende.
+        double.stream.side_effect = lambda **_: (tok for tok in streams[persona]())
+        return double
+
+    web_ui.factory.get_streamer_for_orchestra.side_effect = _streamer_for
+    with (
+        patch(
+            "yulyen_ai.ui.webui_ask_all.get_all_persona_names",
+            return_value=list(streams),
+        ),
+        patch(
+            "yulyen_ai.core.orchestrator.get_all_persona_names",
+            return_value=list(streams),
+        ),
+        patch("yulyen_ai.wiki.lookup.lookup_wiki_snippet", return_value=([], [])),
+        patch(
+            "yulyen_ai.ui.webui_ask_all.iter_verdict", return_value=iter(())
+        ) as verdict,
+    ):
+        yield verdict
+
+
+def test_stop_ends_the_round_even_while_a_persona_is_still_silent():
+    """Ein Worker sieht den Schalter erst beim nächsten Token — zu spät."""
+    web_ui = _create_web_ui()
+    session = SessionContext()
+    release = threading.Event()
+
+    def _silent():
+        release.wait(20)
+        yield "zu spät"
+
+    def _halfway():
+        yield "Halb fertig"
+        release.wait(20)
+
+    try:
+        with _personas_answer(web_ui, LEAH=_halfway, DORIS=_silent) as verdict:
+            outputs = []
+            started = None
+            for item in web_ui.ask_all.submit(session, "Frage", None, True):
+                outputs.append(_ask_all_named(item))
+                if started is None and "Halb fertig" in str(outputs[-1]):
+                    started = time.monotonic()
+                    web_ui.ask_all.cancel(session)
+            took = time.monotonic() - started
+    finally:
+        release.set()
+
+    assert took < 3
+    results = outputs[-1]["ask_all_results"]["value"]
+    assert "Halb fertigweb_stream_stopped_suffix" in results
+    assert "zu spät" not in results
+    verdict.assert_not_called()
+
+    running, done = outputs[0], outputs[-1]
+    assert running["ask_all_stop_btn"]["visible"] is True
+    assert running["ask_all_submit"]["visible"] is False
+    assert done["ask_all_stop_btn"]["visible"] is False
+    assert done["ask_all_submit"]["visible"] is True
+    assert done["ask_all_question"]["interactive"] is True
+
+
+def test_a_persona_without_a_model_stays_out_of_the_verdict():
+    web_ui = _create_web_ui()
+
+    with _personas_answer(
+        web_ui,
+        LEAH=lambda: iter(["Antwort"]),
+        DORIS=lambda: iter([LLM_ERROR_MESSAGE]),
+    ) as verdict:
+        *_, last = web_ui.ask_all.submit(SessionContext(), "Frage", None, True)
+
+    results = _ask_all_named(last)["ask_all_results"]["value"]
+    assert "web_model_silent" in results and "[ERROR]" not in results
+    assert verdict.call_args.args[2] == {"LEAH": "Antwort"}
+
+
 def test_on_show_self_talk_returns_expected_output_count_and_enables_setup():
     web_ui = _create_web_ui()
     session = SessionContext()
@@ -1375,14 +1466,76 @@ def test_regenerate_keeps_wiki_hint_rows():
     assert "Alte Antwort" not in rows
 
 
-def test_regenerate_without_an_answer_warns_and_changes_nothing():
+@pytest.mark.parametrize("before", ["", "Halb fert"])
+def test_a_dead_model_is_shown_but_never_said(before):
+    """Der Ausfall steht im Chat, nicht im Prompt und nicht in der Ablage."""
+    web_ui = _create_web_ui()
+    web_ui.chat.read_aloud = True
+    session = SessionContext()
+    session.streamer = streamer = streamer_double()
+    streamer.stream.return_value = iter([before, LLM_ERROR_MESSAGE])
+    question = {"role": "user", "content": "Frage"}
+
+    with patch("yulyen_ai.ui.webui_chat.time.monotonic", side_effect=count(1000)):
+        *running, last = web_ui.chat.stream_reply(session, [dict(question)], [])
+
+    shown = last[1][-1]["content"]
+    assert shown.startswith(before) and "web_model_silent" in shown
+    assert not any("[ERROR]" in str(item[1]) for item in [*running, last])
+
+    said = [{"role": "assistant", "content": before}] if before else []
+    assert last[2] == [question, *said]
+    streamer.record_conversation.assert_called_once_with([question, *said])
+
+    # Noch einmal fragen geht immer, vorlesen nur, was gesagt wurde.
+    idle = _controls(web_ui.chat.idle_button_updates(last[2]))
+    assert idle["regenerate_btn"]["visible"] is True
+    assert idle["read_aloud_btn"]["visible"] is bool(before)
+
+
+def test_again_repeats_the_question_a_dead_model_left_open():
+    web_ui = _create_web_ui()
+    session = SessionContext()
+    session.bot = "Karl"
+    session.streamer = streamer = streamer_double()
+    streamer.stream.return_value = iter(["Jetzt aber"])
+    question = {"role": "user", "content": "Frage"}
+    notice = {"role": "assistant", "content": "⚠️ web_model_silent"}
+
+    *_, last = web_ui.chat.regenerate(session, [question, notice], [question])
+
+    answer = {"role": "assistant", "content": "Jetzt aber"}
+    assert last[1] == [question, answer]
+    assert last[2] == [question, answer]
+
+
+def test_the_chat_shows_that_it_is_waiting_for_the_first_word():
+    """Bis dahin vergehen Sekunden — ohne Zeichen sieht der Chat tot aus."""
+    web_ui = _create_web_ui()
+    session = SessionContext()
+    session.bot = "Karl"
+    session.streamer = streamer_double()
+    session.streamer.stream.side_effect = lambda **_: iter(["Antwort"])
+
+    with patch("yulyen_ai.wiki.lookup.lookup_wiki_snippet", return_value=([], [])):
+        asked = list(web_ui.chat.respond_streaming(session, "Frage", [], []))
+    again = list(web_ui.chat.regenerate(session, asked[-1][1], asked[-1][2]))
+
+    for outputs in (asked, again):
+        assert [m["content"] for m in outputs[0][1]] == ["Frage", "…"]
+        # Danach ist das Zeichen weg — und im Verlauf stand es nie.
+        assert [m["content"] for m in outputs[-1][1]] == ["Frage", "Antwort"]
+        assert not any("…" in str(item[2]) for item in outputs)
+
+
+def test_regenerate_without_a_question_warns_and_changes_nothing():
     web_ui = _create_web_ui()
     session = SessionContext()
     session.bot = "Karl"
     session.streamer = Mock()
 
-    chat_history = [{"role": "user", "content": "Frage"}]
-    history_state = [{"role": "user", "content": "Frage"}]
+    chat_history = []
+    history_state = []
 
     with patch("yulyen_ai.ui.web_ui.gr.Warning") as warning:
         outputs = list(web_ui.chat.regenerate(session, chat_history, history_state))
