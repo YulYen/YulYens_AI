@@ -87,8 +87,6 @@ class AskAllController:
         results_md: str,
         *,
         editable: bool = False,
-        submit_visible: bool = True,
-        submit_interactive: bool = True,
         status: str = "",
         sources_md: str = "",
     ) -> tuple:
@@ -98,11 +96,10 @@ class AskAllController:
         Wiki-Lookup passiert einmal vorab, das Ergebnis muss danach in jedem
         Update wieder mitgeschickt werden (#32a).
 
-        Der Default ist der **laufende** Broadcast: Eingabe gesperrt, Senden
-        weg. Vorher stand dafür ein `running`-dict, das an drei Stellen mit
-        `**` hineingereicht wurde — eine Form, die weder mypy noch ein Leser
-        auf die Parameter abbilden kann. Die drei Werte gehören ohnehin
-        zusammen; sie einzeln setzen konnte niemand gebrauchen.
+        Der Default ist der **laufende** Broadcast: Eingabe und Senden
+        gesperrt. Beides hängt an `editable` und lässt sich nicht einzeln
+        setzen — ein Senden-Knopf, der während der Runde wach aussieht, tut
+        beim Klick nichts.
         """
         return (
             gr.update(
@@ -113,8 +110,7 @@ class AskAllController:
             ),
             gr.update(value=status, visible=bool(status)),
             gr.update(value=results_md, visible=bool(results_md)),
-            gr.update(visible=submit_visible, interactive=submit_interactive),
-            gr.update(visible=True),
+            gr.update(interactive=editable and self.enabled),
             gr.update(visible=bool(sources_md)),
             gr.update(value=sources_md),
         )
@@ -134,7 +130,6 @@ class AskAllController:
                 question,
                 existing,
                 editable=True,
-                submit_interactive=False,
                 status=self._t("ask_all_disabled"),
             )
             return

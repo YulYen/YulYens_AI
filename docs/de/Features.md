@@ -63,7 +63,7 @@ Standardmäßig spielen alle auf demselben Modell (`core.model_name`). Eine Pers
       temperature: 0.1
 ```
 
-Dann antwortet PETER **solo mit Qwen** und **im Orchester mit dem gemeinsamen Modell**. Das Orchester bleibt bewusst auf einem Modell: Vier Personas auf vier Modellen hieße Ladezeit zwischen jeder Antwort oder vier Modelle gleichzeitig im Grafikspeicher. Was gilt, sieht man an der Oberfläche: Die Solo-Karte nennt das eigene Modell (im Terminal steht es in Klammern hinter dem Namen), der Begrüßungssatz nennt das Modell, das wirklich antwortet, und die Orchester-Überschrift nennt das gemeinsame, sobald mindestens eine Persona davon abweicht.
+Dann antwortet PETER **solo mit Qwen** und **im Orchester mit dem gemeinsamen Modell**. Das Orchester bleibt bewusst auf einem Modell: Vier Personas auf vier Modellen hieße Ladezeit zwischen jeder Antwort oder vier Modelle gleichzeitig im Grafikspeicher. Was gilt, sieht man an der Oberfläche: Die Solo-Karte nennt das eigene Modell (im Terminal steht es in Klammern hinter dem Namen), der Kopf über dem Gespräch nennt das Modell, das wirklich antwortet, und die Orchester-Überschrift nennt das gemeinsame, sobald mindestens eine Persona davon abweicht.
 
 Zu wissen:
 
@@ -151,7 +151,7 @@ Antwort begründet — als eigener Abschnitt unter den Personas. Der Haken steht
 im Namen: **das kostet einen kompletten zusätzlichen Modelllauf**, deshalb ist
 es ausgeschaltet, bis man es anhakt. Sehr lange Antworten werden für das Fazit
 gekürzt (sichtbar am Zusatz „[…gekürzt]" im Prompt), damit vier ausführliche
-Personas nicht das Kontextfenster sprengen. Wer die Runde mit „Neues Gespräch"
+Personas nicht das Kontextfenster sprengen. Wer die Runde mit „← Zur Auswahl"
 abbricht, bricht auch das Fazit ab.
 
 Zusätzlich kann `ui.type` auch auf `null` gesetzt werden, um ausschließlich die API zu betreiben; die Web-UI unterstützt außerdem einen optionalen Gradio-Share-Link (`ui.web.share: true`). Die Zugangsdaten dafür kommen aus dem Abschnitt `ui.web.auth` — der gilt **unabhängig davon, ob ein Share-Link aktiv ist** (siehe „Anmeldung"). Das frühere `ui.web.share_auth` gibt es seit 4.0 nicht mehr; steht es noch in der Config, bricht der Start ab.
@@ -162,23 +162,25 @@ Während eine Antwort generiert wird, tritt in der Web-UI ein **„Stop ⏹"**-B
 die Stelle des Senden-Buttons. Ein Klick beendet die Generierung sofort und **behält
 die bereits geschriebene Teilantwort** im Verlauf, gekennzeichnet mit
 `…[abgebrochen]` — meist bricht man ja gerade ab, weil der Anfang schon zeigt,
-wohin es geht. Der Stop wirkt im Einzelchat und beim Briefing tokengenau; im
-AI-Dialog greift er zwischen zwei Sprecherwechseln, weil dort jede Antwort in
-einem Zug geholt wird.
+wohin es geht. Der Stop wirkt im Einzelchat, beim Briefing und im AI-Dialog
+tokengenau.
 
 **„Nochmal 🔄"** verwirft die letzte Antwort und lässt dieselbe Frage neu
 beantworten. Der Kontext bleibt unverändert — die Abwechslung kommt allein aus der
 Temperatur der Persona, POPCORN (0.7) variiert also deutlich stärker als PETER
-(0.1). Wiki- und Briefing-Hinweise über der Antwort bleiben stehen.
+(0.1). Wiki- und Briefing-Hinweise über der Antwort bleiben stehen. „Nochmal" und
+„Vorlesen" erscheinen, sobald es eine Antwort gibt.
 
 ## AI-Dialog (Self-Talk)
 
 Das Projekt unterstützt einen **AI-Dialog-Modus**, in dem zwei Personas automatisiert miteinander sprechen, um eine vorgegebene Aufgabe zu lösen:
 
 - **Terminal-UI:** Über das Startmenü kann „Self Talk“ gewählt werden. Danach werden Persona A, Persona B und ein Start-Prompt abgefragt.
-- **Web-UI:** Eine eigene Self-Talk-Kachel startet denselben Ablauf direkt im Browser.
+- **Web-UI:** Die Zeile „AI Dialog“ auf der Startseite startet denselben Ablauf direkt im Browser. Die Beiträge erscheinen Wort für Wort.
 - **Ablauf:** Beide Personas antworten abwechselnd; die jeweils erzeugte Antwort wird als nächste Eingabe für die andere Persona verwendet.
-- **Automatisches Ende:** Der Dialog endet, sobald eine Persona das definierte End-Token (`_endegelaende_`) ausgibt. Aus Nachsicht gegenüber kleinen Modellen zählt außerdem eine Antwort, die auf `_ende_` endet.
+- **Automatisches Ende:** Der Dialog endet, sobald eine Persona das definierte End-Token (`_endegelaende_`) ausgibt. Aus Nachsicht gegenüber kleinen Modellen zählt außerdem eine Antwort, die auf `_ende_` endet. In der Web-UI ist das End-Token nicht zu sehen.
+- **Keine Obergrenze:** Der Dialog geht so lange, wie er braucht. Wird er länger als das Kontextfenster, vergessen die Personas die ältesten Beiträge, aber nie die Aufgabe. Antwortet das Modell nicht mehr, endet er mit einer Meldung.
+- **Anhalten:** In der Web-UI beendet „Stop ⏹“ den Dialog sofort, und alles Gesagte bleibt stehen. „Neuer Dialog“ führt zurück zum Formular, mit den Angaben von eben. Wer die Seite schließt, beendet den Dialog ebenfalls. Im Terminal hält Strg+C an.
 
 Damit eignet sich der Modus z. B. für Brainstorming zwischen zwei Charakteren oder das Durchspielen mehrerer Sichtweisen auf dieselbe Fragestellung.
 
@@ -277,7 +279,7 @@ Der Server zeichnet auch dann auf, wenn die Web-UI ohne Anmeldung nichts aufzeic
 
 ## Gespräche wiederfinden
 
-Gespräche liegen in einer lokalen SQLite-Datei (`storage.path`, standardmäßig `data/conversations.sqlite3`) — nicht in Logdateien. Über die Karte „Verlauf öffnen 🗂" lassen sie sich auflisten, ansehen, **fortsetzen**, als Markdown exportieren und löschen. Angezeigt werden nur die eigenen Gespräche, geprüft wird der Eigentümer serverseitig.
+Gespräche liegen in einer lokalen SQLite-Datei (`storage.path`, standardmäßig `data/conversations.sqlite3`) — nicht in Logdateien. Über die Karte „Verlauf öffnen 🗂" lassen sie sich auflisten, ansehen, **fortsetzen**, als Markdown exportieren und löschen (nach einer Rückfrage). Angezeigt werden nur die eigenen Gespräche, geprüft wird der Eigentümer serverseitig.
 
 **In der Web-UI setzt das eine Anmeldung voraus.** Ohne sie sind alle Besucher derselbe Nutzer `local` — der „eigene" Verlauf wäre dann der Verlauf aller, fortsetzbar und löschbar von jedem, der die Seite erreicht. Deshalb zeichnet die Web-UI ohne Anmeldung **gar nichts** auf und blendet die Verlauf-Karte aus; der Start sagt beide Auswege dazu. Wer den gemeinsamen Topf am Einzelplatz ausdrücklich will, setzt `storage.shared_without_login: true` und bekommt dafür eine laute Warnung beim Start. Terminal und API sind davon nicht betroffen — dort gibt es keine Anmeldung, die fehlen könnte.
 
@@ -323,8 +325,10 @@ Unter „Mehr“ auf der Startseite lässt sich eine eigene Persona aus Name, Sy
 
 - **Heller und dunkler Modus:** Oben rechts steht ein Knopf, der immer den *anderen* Modus anbietet („🌙 Dunkel" im hellen Modus, „☀️ Hell" im dunklen). Der Wechsel geschieht im Browser: kein Neuladen, und das laufende Gespräch, die gewählte Persona und getippter, noch nicht abgeschickter Text bleiben stehen. Die Wahl wird im Browser gespeichert und gilt auch beim nächsten Besuch.
 - **Startseite auf einen Blick:** Oben stehen groß die Personas mit ihren Porträts, darunter als flache Zeilen die Funktionen des Orchesters („AI Dialog“, „Frage an alle“, mit Ablage auch „Verlauf“). Was man beim ersten Besuch nicht braucht, die Gast-Persona und die Modellwahl, liegt zugeklappt unter „Mehr“. Auf dem Handy stehen die Personas zu zweit nebeneinander.
+- **Zurück geht es immer oben links:** „← Zur Auswahl“ steht auf jeder Unterseite an derselben Stelle.
+- **Die Eingabe bleibt im Bild:** Der Chat nimmt den Platz, den das Fenster hergibt, am Desktop wie auf dem Handy; über dem Gespräch steht klein, mit wem und mit welchem Modell man spricht.
 - **Antwort kopieren:** Jede Nachricht im Chat hat ein Kopier-Symbol.
-- **Statuszeile:** Unter dem Chat steht nach jeder Antwort, wie voll das Kontextfenster ist (`Kontext █░░░ 424 / 8.192 Token (5 %)`) und wie schnell das Modell war (`24,0 Tok/s · erster Token nach 1,9 s`). Ab 75 % Füllstand wird die Zeile hervorgehoben — genau dort beginnt die Anwendung, den Gesprächsverlauf zu kürzen.
+- **Statuszeile:** Unter dem Chat steht nach jeder Antwort, wie voll das Kontextfenster ist und wie schnell das Modell war (`Kontext 5 % · 24.0 Tok/s`). Fährt man mit der Maus darüber, erscheinen die genauen Token-Zahlen und die Zeit bis zum ersten Token. Ab 75 % Füllstand wird die Zeile hervorgehoben — genau dort beginnt die Anwendung, den Gesprächsverlauf zu kürzen.
 - **Modell vorwärmen:** `python scripts/warmup_ping.py` lädt das Chat-Modell schon vor dem App-Start, etwa beim Windows-Autostart oder beim Öffnen von VS Code. Große Modelle wie `gemma4:26b` brauchen beim ersten Laden gut eine Minute; danach antwortet schon die erste Frage sofort. Das Modell bleibt eine Stunde geladen (`--keep-alive`).
 
 ## Nachrichten als Quelle (RSS)

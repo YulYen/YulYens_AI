@@ -169,8 +169,22 @@ in them turns out to be wrong, it gets corrected in a later entry.
   the personas stand in pairs instead of one long column.
 - **The accent colour is now teal instead of orange**, in light and dark mode.
 - **The start page names the shared model only if a persona has its own.**
-  Otherwise everyone plays on the same one, and the greeting in the chat names
+  Otherwise everyone plays on the same one, and the header above the chat names
   it anyway.
+- **Every other page of the web UI is tidier too.** The input field is visible
+  without scrolling, on a desktop and on a phone: the large portrait and the
+  greeting line have become a small header with name and model, and the chat
+  fills the space that is left. One link "← Back to selection", always top
+  left, replaces the "New conversation" buttons. The status line is shorter
+  (`Context 5% · 24.0 tok/s`); hover over it for the exact numbers. "Retry" and
+  "Read aloud" appear once there is an answer.
+- **The AI dialogue in the web UI can be stopped without losing it.** "Stop"
+  works immediately, in the middle of a reply, and the dialogue stays on
+  screen; "New dialog" brings the form back with your previous entries.
+  Replies now stream word by word, and the internal end word is no longer
+  shown. There is still no limit on the number of turns.
+- **Deleting a conversation from the history now asks first**
+  instead of requiring a tick in a checkbox.
 
 ### Deprecated
 
@@ -191,6 +205,20 @@ in them turns out to be wrong, it gets corrected in a later entry.
 
 ### Fixed
 
+- **The trash can in the chat is gone.** It only cleared the screen: the
+  persona still remembered everything.
+- **An AI dialogue no longer runs in circles when the model fails.** It ends
+  with a message now, in the terminal too. Before, it kept collecting error
+  messages until someone left the page.
+- **A long AI dialogue keeps its task.** When the context window filled up,
+  the first thing to go was the task together with the word that ends the
+  dialogue. Now the oldest replies go instead.
+- **Two browsers can run an AI dialogue at the same time.** The second one used
+  to wait, without any hint, until the first had finished.
+- **History: "Open", "Export" and "Delete" are disabled until you pick a
+  conversation.** Without one they claimed the conversation no longer exists.
+- **The status line and the sources no longer stay empty now and then** after
+  a very quick answer.
 - **"Retry" is available right after opening a conversation from the
   history.** The button used to stay hidden until the next answer.
 - **Voice input no longer fails on a machine with an NVIDIA card but without

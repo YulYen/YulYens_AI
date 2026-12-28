@@ -213,6 +213,26 @@ Persona im Ensemble-YAML — mit Namen und Prompt, die ein fremdes Ensemble
 überschreiben kann, aber nicht auf der Startseite — und nicht zu einer der
 vier, die gerade bewertet werden.
 
+### Der AI-Dialog hat keine Obergrenze (#111)
+
+**Entschieden von Yul am 2026-12-27:** Der Dialog geht so lange, wie er braucht.
+Eine Rundenzahl, auch als Config-Schalter, dreht diese Entscheidung um. Was ein
+endloser Lauf stattdessen braucht, steht in `ui/self_talk.py` und
+`ui/webui_self_talk.py`:
+
+1. **Er endet, wenn das Modell nicht antwortet.** Ein Fehler kommt sofort und
+   als gewöhnlicher Text; ohne diese Regel redeten sich die Personas im
+   Sekundentakt `[ERROR] …` zu. Der Fehler kann mitten im Beitrag stehen. Ein
+   leerer Beitrag ist noch keiner, zwei hintereinander schon.
+2. **Die Aufgabe fällt nie aus dem Kontext.** Sie steht samt Schlusswort in der
+   ersten Nachricht, also in der, die Ollama bei vollem Fenster als Erste
+   verwirft. Zwei Personas ohne Aufgabe finden kein Ende mehr. Gekürzt wird
+   deshalb vorher, und erst ab der zweiten Nachricht.
+3. **„Stop" wirkt beim nächsten Token** und lässt den Dialog stehen.
+4. **Ein geschlossener Tab beendet ihn** — das leistet Gradio, nachgemessen: null
+   Modellaufrufe nach dem Schließen. Nach einem Gradio-Sprung noch einmal
+   ansehen, sonst rechnet die Grafikkarte für niemanden.
+
 ### E-Mail-Adapter: die Reihenfolge ist die Regel (#14)
 
 Der Adapter (`email_adapter/service.py`, opt-in) ist der einzige Kanal, über den

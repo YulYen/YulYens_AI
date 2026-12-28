@@ -1,4 +1,5 @@
 import json
+from typing import Any
 
 import gradio as gr
 
@@ -177,27 +178,26 @@ def _compact_card(icon: str, title: str, description: str, label: str) -> gr.But
 PERSONA_OUTPUT_KEYS = (
     "selected_persona_state",
     "grid_group",
-    "focus_group",
+    "chat_group",
     "focus_img",
     "focus_md",
-    "greeting_md",
     "chatbot",
     "input_box",
     "send_btn",
-    "new_chat_btn",
+    "back_btn",
     "history_state",
     "ask_all_group",
     "ask_all_results",
     "ask_all_question",
     "ask_all_submit",
-    "ask_all_new_chat",
     "ask_all_status",
     "self_talk_group",
     "self_talk_status",
     "self_talk_persona_a",
     "self_talk_persona_b",
     "self_talk_prompt",
-    "self_talk_start_btn",
+    "self_talk_stop_btn",
+    "self_talk_again_btn",
     "briefing_btn",
     "read_aloud_btn",
     "tts_audio",
@@ -216,12 +216,16 @@ PERSONA_OUTPUT_KEYS = (
     "history_pick",
     "history_search",
     "history_preview",
-    "history_confirm",
+    "history_open_btn",
+    "history_export_btn",
+    "history_delete_btn",
+    "history_confirm_row",
+    "history_file",
 )
 
 # Ausgaben jedes streamenden Handlers, in dieser Reihenfolge. Die Quellen (#32)
 # reisen bewusst in denselben Yields mit statt als eigenes .then()-Event davor —
-# das hätte den ersten Token um Sekunden verzögert (siehe _with_stream_controls).
+# das hätte den ersten Token um Sekunden verzögert (siehe ChatController.with_controls).
 STREAM_OUTPUT_KEYS = (
     "input_box",
     "chatbot",
@@ -231,8 +235,8 @@ STREAM_OUTPUT_KEYS = (
     "status_md",
 )
 
-# Was _with_stream_controls hinter STREAM_OUTPUT_KEYS anhängt.
-STREAM_CONTROL_KEYS = ("send_btn", "stop_btn", "regenerate_btn")
+# Was ChatController.with_controls hinter STREAM_OUTPUT_KEYS anhängt.
+STREAM_CONTROL_KEYS = ("send_btn", "stop_btn", "read_aloud_btn", "regenerate_btn")
 
 # Reihenfolge der Ask-All-Ausgaben — dieselbe, die AskAllController.state aufbaut.
 ASK_ALL_OUTPUT_KEYS = (
@@ -240,10 +244,55 @@ ASK_ALL_OUTPUT_KEYS = (
     "ask_all_status",
     "ask_all_results",
     "ask_all_submit",
-    "ask_all_new_chat",
     "ask_all_sources_accordion",
     "ask_all_sources_md",
 )
+
+
+# Was der AI-Dialog anfasst. In dieser Liste und der nächsten steht kein
+# `gr.State` — deshalb darf `_partial_outputs` Ungenanntes mit `gr.update()`
+# stehen lassen.
+SELF_TALK_OUTPUT_KEYS = (
+    "self_talk_status",
+    "self_talk_group",
+    "chat_group",
+    "focus_img",
+    "focus_md",
+    "chatbot",
+    "status_md",
+    "self_talk_stop_btn",
+    "self_talk_again_btn",
+)
+
+
+# Was sich *innerhalb* der Verlauf-Seite ändert: Suchen, Auswählen, Löschen.
+HISTORY_OUTPUT_KEYS = (
+    "history_pick",
+    "history_search",
+    "history_status",
+    "history_preview",
+    "history_open_btn",
+    "history_export_btn",
+    "history_delete_btn",
+    "history_confirm_row",
+    "history_file",
+)
+
+
+def _partial_outputs(keys: tuple[str, ...], updates: dict[str, Any]) -> tuple:
+    """Benannte Updates in die Reihenfolge von `keys`; der Rest bleibt, wie er ist."""
+    unknown = set(updates) - set(keys)
+    if unknown:
+        raise KeyError(f"Unknown output keys: {sorted(unknown)}")
+    return tuple(updates.get(key, gr.update()) for key in keys)
+
+
+def self_talk_outputs(**updates: Any) -> tuple:
+    return _partial_outputs(SELF_TALK_OUTPUT_KEYS, updates)
+
+
+def history_outputs(**updates: Any) -> tuple:
+    return _partial_outputs(HISTORY_OUTPUT_KEYS, updates)
 
 
 def as_persona_outputs(updates: dict) -> tuple:
@@ -273,7 +322,7 @@ def build_ui(
     orchestra_hint,
     persona_btn_suffix,
     input_placeholder,
-    new_chat_label,
+    back_label,
     send_button_label,
     ask_all_button_label,
     ask_all_title,
@@ -287,6 +336,7 @@ def build_ui(
     self_talk_persona_b_label,
     self_talk_prompt_label,
     self_talk_start_label,
+    self_talk_again_label,
     self_talk_prompt_placeholder,
     advanced_label,
     model_dropdown_label,
@@ -316,7 +366,9 @@ def build_ui(
     history_open_label,
     history_export_label,
     history_delete_label,
-    history_confirm_label,
+    history_confirm_question,
+    history_confirm_yes_label,
+    history_confirm_no_label,
     history_enabled,
 ):
     # Kein `js=` mehr am Blocks-Konstruktor: Gradio 6 hat die Parameter nach
@@ -332,11 +384,18 @@ def build_ui(
     with gr.Blocks(analytics_enabled=False) as demo:
         selected_persona_state = gr.Textbox(value="", visible=False)
 
-        gr.HTML(f"<style>{PAGE_CSS}</style>")
+        gr.HTML(f"<style>{PAGE_CSS}</style>", elem_classes="page-css")
+        # Kopfzeile: links der Weg zurück, rechts das Theme. **Ein** Rückweg für
+        # alle Unterseiten, immer an derselben Stelle — vorher stand er je nach
+        # Seite unter dem Chat, über dem Formular oder neben „Senden".
+        #
         # Theme-Umschalter (#69). Der Startwert ist eine Annahme — der Server
         # weiß nicht, was der Browser gerade anzeigt; `theme_restore_js` setzt
         # die Beschriftung beim Laden gerade.
-        with gr.Row(elem_classes="theme-switch"):
+        with gr.Row(elem_classes="top-bar"):
+            back_btn = gr.Button(
+                back_label, visible=False, size="sm", elem_classes="back-btn"
+            )
             theme_toggle_btn = gr.Button(
                 theme_dark_label,
                 size="sm",
@@ -449,99 +508,113 @@ def build_ui(
                 gr.Markdown(model_hint, elem_classes="advanced-hint")
                 model_status = gr.Markdown("", visible=False)
 
-        with gr.Group(visible=False) as focus_group:
+        # Ab hier die Unterseiten. `gr.Column` statt `gr.Group`: eine Group legt
+        # eine graue Fläche unter alles und klebt die Felder aneinander.
+        #
+        # Die Gesprächsseite, gemeinsam für Einzelchat und AI-Dialog.
+        with gr.Column(visible=False) as chat_group:
+            # Der Kopf über einem Gespräch: klein, damit die Eingabe ohne Scrollen
+            # erreichbar bleibt. Der AI-Dialog benutzt ihn mit, dann ohne Bild.
             with gr.Row(elem_classes="focus-row"):
-                with gr.Column(scale=1):
-                    focus_img = gr.Image(
-                        show_label=False,
-                        container=False,
-                        buttons=[],
-                    )
-                with gr.Column(scale=3):
-                    focus_md = gr.Markdown("")
-            gr.Markdown("---")
+                focus_img = gr.Image(
+                    show_label=False,
+                    container=False,
+                    buttons=[],
+                    elem_classes="portrait",
+                )
+                focus_md = gr.Markdown("", elem_classes="focus-text")
 
-        greeting_md = gr.Markdown("", visible=False)
-        # `messages` seit #61a: das Paarformat ist in Gradio 5 deprecated und
-        # in 6 ersatzlos weg — den Parameter `type` gibt es dort nicht mehr,
-        # er steht hier also nicht. `buttons` ersetzt `show_copy_button`
-        # (Gradio 6).
-        chatbot = gr.Chatbot(label="", visible=False, buttons=["copy"])
-        # Quellen-Transparenz (#32): zugeklappt direkt unter dem Chat. Zeigt den
-        # Text, den das Modell tatsächlich als Kontext bekommen hat — inklusive
-        # der Länge, damit ein an wiki.snippet_limit gekürzter Artikel als
-        # solcher erkennbar ist.
-        with gr.Accordion(
-            sources_label, open=False, visible=False, elem_classes="wiki-sources"
-        ) as sources_accordion:
-            sources_md = gr.Markdown("", elem_classes="wiki-sources-body")
-        # Statuszeile (#36): Kontext-Füllstand und Tempo der letzten Antwort.
-        status_md = gr.Markdown("", visible=False, elem_classes="chat-status")
-        with gr.Row():
-            briefing_btn = gr.Button(
-                briefing_label,
-                variant="secondary",
-                visible=False,
-            )
-            read_aloud_btn = gr.Button(
-                read_aloud_label,
-                variant="secondary",
-                visible=False,
-            )
-            # Regenerate steht bei den Sekundär-Aktionen; Stop gehört in die
-            # Eingabezeile, weil es den laufenden Stream betrifft (#35).
-            regenerate_btn = gr.Button(
-                regenerate_label,
-                variant="secondary",
-                visible=False,
-            )
-        tts_audio = gr.Audio(
-            visible=False,
-            autoplay=True,
-            interactive=False,
-            show_label=False,
-            buttons=[],
-            elem_classes="tts-audio",
-        )
-        with gr.Row(elem_classes="chat-input-row"):
-            input_box = gr.Textbox(
+            # `messages` seit #61a: das Paarformat ist in Gradio 5 deprecated und
+            # in 6 ersatzlos weg — den Parameter `type` gibt es dort nicht mehr,
+            # er steht hier also nicht. `buttons` ersetzt `show_copy_button`
+            # (Gradio 6).
+            #
+            # Die Höhe rechnet das CSS aus dem Fenster aus. Jede Nachricht steht in
+            # ihrer eigenen Bubble: sonst verschmelzen im AI-Dialog zwei Sprecher.
+            chatbot = gr.Chatbot(
                 show_label=False,
-                placeholder=input_placeholder,
+                buttons=["copy"],
+                height="var(--chat-height)",
+                group_consecutive_messages=False,
+                elem_classes="chat",
+            )
+            # Quellen-Transparenz (#32): zugeklappt direkt unter dem Chat. Zeigt den
+            # Text, den das Modell tatsächlich als Kontext bekommen hat — inklusive
+            # der Länge, damit ein an wiki.snippet_limit gekürzter Artikel als
+            # solcher erkennbar ist.
+            with gr.Accordion(
+                sources_label, open=False, visible=False, elem_classes="wiki-sources"
+            ) as sources_accordion:
+                sources_md = gr.Markdown("", elem_classes="wiki-sources-body")
+            with gr.Row(elem_classes="chat-tools"):
+                briefing_btn = gr.Button(
+                    briefing_label, variant="secondary", size="sm", visible=False
+                )
+                read_aloud_btn = gr.Button(
+                    read_aloud_label, variant="secondary", size="sm", visible=False
+                )
+                # Regenerate steht bei den Sekundär-Aktionen; Stop gehört in die
+                # Eingabezeile, weil es den laufenden Stream betrifft (#35).
+                regenerate_btn = gr.Button(
+                    regenerate_label, variant="secondary", size="sm", visible=False
+                )
+                # Der AI-Dialog hat keine Eingabezeile, sein Stop steht hier.
+                self_talk_stop_btn = gr.Button(
+                    stop_label, variant="stop", size="sm", visible=False
+                )
+                self_talk_again_btn = gr.Button(
+                    self_talk_again_label, variant="secondary", size="sm", visible=False
+                )
+                # Statuszeile (#36): Kontext-Füllstand und Tempo der letzten Antwort.
+                status_md = gr.Markdown("", visible=False, elem_classes="chat-status")
+            tts_audio = gr.Audio(
                 visible=False,
+                autoplay=True,
                 interactive=False,
-                scale=5,
+                show_label=False,
+                buttons=[],
+                elem_classes="tts-audio",
             )
-            send_btn = gr.Button(
-                send_button_label,
-                variant="primary",
-                visible=False,
-                interactive=False,
-                scale=1,
-                min_width=140,
-            )
-            # Nimmt den Platz von send_btn ein, solange gestreamt wird.
-            stop_btn = gr.Button(
-                stop_label,
-                variant="stop",
-                visible=False,
-                scale=1,
-                min_width=140,
-            )
-        new_chat_btn = gr.Button(
-            new_chat_label, visible=False, elem_classes="new-chat-btn"
-        )
+            with gr.Row(elem_classes="chat-input-row"):
+                input_box = gr.Textbox(
+                    show_label=False,
+                    container=False,
+                    placeholder=input_placeholder,
+                    visible=False,
+                    interactive=False,
+                    # Darüber scrollt das Feld, statt aus dem Bild zu wachsen.
+                    max_lines=5,
+                    scale=5,
+                )
+                send_btn = gr.Button(
+                    send_button_label,
+                    variant="primary",
+                    visible=False,
+                    interactive=False,
+                    scale=1,
+                    min_width=110,
+                )
+                # Nimmt den Platz von send_btn ein, solange gestreamt wird.
+                stop_btn = gr.Button(
+                    stop_label,
+                    variant="stop",
+                    visible=False,
+                    scale=1,
+                    min_width=110,
+                )
 
-        with gr.Group(visible=False) as self_talk_group:
-            gr.Markdown(f"## {self_talk_title}")
-            self_talk_status = gr.Markdown("", visible=False)
+        with gr.Column(visible=False) as self_talk_group:
+            gr.Markdown(f"## {self_talk_title}\n{self_talk_description}")
             with gr.Row():
                 self_talk_persona_a = gr.Dropdown(
                     choices=[p["name"] for p in persona_info.values()],
+                    value=None,
                     label=self_talk_persona_a_label,
                     interactive=True,
                 )
                 self_talk_persona_b = gr.Dropdown(
                     choices=[p["name"] for p in persona_info.values()],
+                    value=None,
                     label=self_talk_persona_b_label,
                     interactive=True,
                 )
@@ -550,12 +623,12 @@ def build_ui(
                 placeholder=self_talk_prompt_placeholder,
                 interactive=True,
             )
+            self_talk_status = gr.Markdown("", visible=False, elem_classes="notice")
             self_talk_start_btn = gr.Button(self_talk_start_label, variant="primary")
 
         # Gast-Persona (#28): lebt nur in der Sitzung — kein YAML, kein Reload.
-        with gr.Group(visible=False) as guest_group:
-            gr.Markdown(f"## {guest_title}")
-            guest_status = gr.Markdown("", visible=False)
+        with gr.Column(visible=False) as guest_group:
+            gr.Markdown(f"## {guest_title}\n{guest_description}")
             guest_name = gr.Textbox(label=guest_name_label, interactive=True)
             guest_prompt = gr.Textbox(
                 label=guest_prompt_label,
@@ -571,6 +644,7 @@ def build_ui(
                 label=guest_temperature_label,
                 interactive=True,
             )
+            guest_status = gr.Markdown("", visible=False, elem_classes="notice")
             guest_start_btn = gr.Button(guest_start_label, variant="primary")
 
         # Verlauf (#25) auf der Ablage aus #54 — bewusst ein Dropdown statt
@@ -578,67 +652,81 @@ def build_ui(
         # Generatoren und verfälschte mit Mess-Zeilen die Browser-Tests.
         # Unter Gradio 5 ist das **nicht nachgemessen** — der Wechsel stünde
         # ohnehin nur zur Debatte, wenn jemand einen Grund dafür hätte.
-        with gr.Group(visible=False) as history_group:
-            gr.Markdown(f"## {history_title}")
-            history_status = gr.Markdown("", visible=False)
+        with gr.Column(visible=False) as history_group:
+            gr.Markdown(f"## {history_title}\n{history_description}")
             # Suchen ist dasselbe Bedürfnis wie Blättern (#49) — deshalb ein
             # Feld *in* dieser Karte statt einer eigenen. Es schränkt die
             # Auswahl darunter ein; Vorschau, Öffnen, Export und Löschen hängen
             # unverändert am selben Dropdown.
             history_search = gr.Textbox(
                 show_label=False,
+                container=False,
                 placeholder=history_search_placeholder,
                 interactive=True,
             )
             history_pick = gr.Dropdown(
                 choices=[], label=history_pick_label, interactive=True
             )
-            history_preview = gr.Markdown("", elem_classes="wiki-sources-body")
-            with gr.Row():
-                history_open_btn = gr.Button(history_open_label, variant="primary")
-                history_export_btn = gr.Button(history_export_label)
-                history_delete_btn = gr.Button(history_delete_label, variant="stop")
-            # Löschen ist endgültig — ein Häkchen statt eines Zwei-Klick-Tanzes
-            # mit wechselnder Beschriftung, das sich niemand merken muss.
-            history_confirm = gr.Checkbox(label=history_confirm_label, value=False)
+            history_status = gr.Markdown("", visible=False, elem_classes="notice")
+            history_preview = gr.Markdown(
+                "", visible=False, elem_classes="history-preview"
+            )
+            # Gesperrt, bis ein Gespräch gewählt ist — sonst liefen alle drei ins
+            # Leere und meldeten „Dieses Gespräch gibt es nicht (mehr)".
+            with gr.Row(elem_classes="history-actions"):
+                history_open_btn = gr.Button(
+                    history_open_label, variant="primary", interactive=False
+                )
+                history_export_btn = gr.Button(history_export_label, interactive=False)
+                history_delete_btn = gr.Button(
+                    history_delete_label, interactive=False, elem_classes="danger-btn"
+                )
+            # Löschen ist endgültig, also eine Rückfrage. Sie erscheint erst nach
+            # dem Klick und verschwindet mit jeder neuen Auswahl: ein „Ja" gilt
+            # nur für das Gespräch, nach dem gefragt wurde.
+            with gr.Row(
+                visible=False, elem_classes=["notice", "confirm-row"]
+            ) as history_confirm_row:
+                gr.Markdown(history_confirm_question)
+                history_confirm_yes = gr.Button(
+                    history_confirm_yes_label, variant="stop", size="sm"
+                )
+                history_confirm_no = gr.Button(history_confirm_no_label, size="sm")
             history_file = gr.File(visible=False)
 
-        with gr.Group(visible=False) as ask_all_group:
-            gr.Markdown(f"## {ask_all_title}")
+        with gr.Column(visible=False) as ask_all_group:
+            gr.Markdown(f"## {ask_all_title}\n{ask_all_description}")
             with gr.Row(elem_classes="ask-all-strip"):
-                if broadcast_enabled:
-                    # Dasselbe Icon wie auf der Karte — die Porträts daneben
-                    # zeigen, *wer* antwortet, das Icon *was* passiert.
-                    gr.HTML(card_icon_html("ask_all"), elem_classes="strip-icon")
                 for p in persona_info.values():
                     gr.Image(
                         persona_thumbnail_path_fn(p["name"]),
                         show_label=False,
                         container=False,
                         buttons=[],
+                        elem_classes="portrait",
                     )
-            ask_all_status = gr.Markdown("", visible=False)
-            ask_all_question = gr.Textbox(
-                show_label=False,
-                placeholder=ask_all_input_placeholder,
-                interactive=True,
-            )
+            with gr.Row(elem_classes="chat-input-row"):
+                ask_all_question = gr.Textbox(
+                    show_label=False,
+                    container=False,
+                    placeholder=ask_all_input_placeholder,
+                    interactive=True,
+                    scale=5,
+                )
+                ask_all_submit = gr.Button(
+                    send_button_label, variant="primary", scale=1, min_width=110
+                )
             # Opt-in, Default aus: das Fazit (#27) kostet einen vollen
             # Modelllauf am Ende der Runde. Bewusst kein Config-Schalter
             # daneben — ein Häkchen, das man pro Frage setzt, *ist* die
             # Entscheidung; ein zweiter Schalter könnte sie nur verbergen.
             ask_all_moderator_check = gr.Checkbox(
-                label=ask_all_moderator_label, value=False
+                label=ask_all_moderator_label,
+                value=False,
+                container=False,
+                elem_classes="ask-all-verdict",
             )
-            with gr.Row(elem_classes="chat-input-row"):
-                ask_all_submit = gr.Button(
-                    send_button_label,
-                    variant="primary",
-                )
-                ask_all_new_chat = gr.Button(
-                    new_chat_label,
-                    elem_classes="new-chat-btn",
-                )
+            ask_all_status = gr.Markdown("", visible=False, elem_classes="notice")
             # Bewusst Markdown statt gr.Dataframe: die Dataframe-Komponente
             # verlor in Gradio 4.44 Streaming-Updates aus Generatoren
             # (Frontend fror nach den ersten Yields ein). Unter Gradio 5 nicht
@@ -670,14 +758,13 @@ def build_ui(
         "demo": demo,
         "selected_persona_state": selected_persona_state,
         "grid_group": grid_group,
-        "focus_group": focus_group,
+        "chat_group": chat_group,
         "focus_img": focus_img,
         "focus_md": focus_md,
-        "greeting_md": greeting_md,
         "chatbot": chatbot,
         "input_box": input_box,
         "send_btn": send_btn,
-        "new_chat_btn": new_chat_btn,
+        "back_btn": back_btn,
         "persona_buttons": persona_buttons,
         "history_state": history_state,
         "user_state": user_state,
@@ -699,13 +786,14 @@ def build_ui(
         "history_open_btn": history_open_btn,
         "history_export_btn": history_export_btn,
         "history_delete_btn": history_delete_btn,
-        "history_confirm": history_confirm,
+        "history_confirm_row": history_confirm_row,
+        "history_confirm_yes": history_confirm_yes,
+        "history_confirm_no": history_confirm_no,
         "history_file": history_file,
         "ask_all_group": ask_all_group,
         "ask_all_results": ask_all_results,
         "ask_all_question": ask_all_question,
         "ask_all_submit": ask_all_submit,
-        "ask_all_new_chat": ask_all_new_chat,
         "ask_all_status": ask_all_status,
         "ask_all_moderator_check": ask_all_moderator_check,
         "ask_all_card_btn": ask_all_card_btn,
@@ -716,6 +804,8 @@ def build_ui(
         "self_talk_persona_b": self_talk_persona_b,
         "self_talk_prompt": self_talk_prompt,
         "self_talk_start_btn": self_talk_start_btn,
+        "self_talk_stop_btn": self_talk_stop_btn,
+        "self_talk_again_btn": self_talk_again_btn,
         "model_dropdown": model_dropdown,
         "model_status": model_status,
         "orchestra_md": orchestra_md,

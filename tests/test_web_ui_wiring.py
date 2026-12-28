@@ -25,7 +25,9 @@ from yulyen_ai.ui import web_ui as web_ui_module
 from yulyen_ai.ui.web_ui import WebUI
 from yulyen_ai.ui.webui_layout import (
     ASK_ALL_OUTPUT_KEYS,
+    HISTORY_OUTPUT_KEYS,
     PERSONA_OUTPUT_KEYS,
+    SELF_TALK_OUTPUT_KEYS,
     STREAM_CONTROL_KEYS,
     STREAM_OUTPUT_KEYS,
     THEME_STORAGE_KEY,
@@ -186,8 +188,15 @@ def test_streaming_handlers_are_queued(wired):
 
 @pytest.mark.parametrize(
     "keys",
-    [PERSONA_OUTPUT_KEYS, STREAM_OUTPUT_KEYS, STREAM_CONTROL_KEYS, ASK_ALL_OUTPUT_KEYS],
-    ids=["persona", "stream", "stream_controls", "ask_all"],
+    [
+        PERSONA_OUTPUT_KEYS,
+        STREAM_OUTPUT_KEYS,
+        STREAM_CONTROL_KEYS,
+        ASK_ALL_OUTPUT_KEYS,
+        SELF_TALK_OUTPUT_KEYS,
+        HISTORY_OUTPUT_KEYS,
+    ],
+    ids=["persona", "stream", "stream_controls", "ask_all", "self_talk", "history"],
 )
 def test_output_key_lists_name_existing_components(wired, keys):
     missing = [key for key in keys if key not in wired.components]
@@ -204,12 +213,62 @@ def test_reset_updates_covers_every_persona_output_key(wired):
     assert set(wired.ui._reset_updates()) == set(PERSONA_OUTPUT_KEYS)
 
 
-def test_persona_selected_updates_fills_every_slot(wired):
+def test_the_partial_output_lists_carry_no_state(wired):
+    """`_partial_outputs` füllt Lücken mit `gr.update()` — für ein `gr.State`
+    wäre das kein „bleibt so", sondern ein neuer Wert."""
+    for key in (*SELF_TALK_OUTPUT_KEYS, *HISTORY_OUTPUT_KEYS):
+        assert not wired.components[key].stateful, key
+
+
+def _handlers_of(wired, key):
+    block_id = wired.components[key]._id
+    return [
+        name
+        for name, fn in _named_events(wired)
+        if any(target == block_id for target, _event in fn.targets)
+    ]
+
+
+def test_only_the_confirmation_deletes(wired):
+    """Löschen ist endgültig: der Knopf fragt nur, gelöscht wird mit dem „Ja"."""
+    assert "_on_history_delete" not in _handlers_of(wired, "history_delete_btn")
+    assert _handlers_of(wired, "history_confirm_yes") == ["_on_history_delete"]
+
+
+def test_an_endless_dialog_does_not_lock_out_other_browsers(wired):
+    """Gradios Vorgabe ist ein Lauf je Handler, über alle Browser hinweg."""
+    limits = [
+        fn.concurrency_limit
+        for fn in wired.demo.fns.values()
+        if any(
+            target == wired.components["self_talk_start_btn"]._id
+            for target, _event in fn.targets
+        )
+    ]
+    assert limits == [None]
+
+
+def test_the_way_back_cancels_every_stream(wired):
+    """Ein Rückweg für alle Seiten — also muss er auch jeden Stream abbrechen."""
+    back_id = wired.components["back_btn"]._id
+    streaming = {
+        fn._id
+        for _name, fn in _named_events(wired)
+        if inspect.isgeneratorfunction(fn.fn)
+    }
+    cancelled = {
+        event
+        for fn in wired.demo.fns.values()
+        if any(target == back_id for target, _event in fn.targets)
+        for event in fn.cancels
+    }
+    assert streaming and streaming <= cancelled
+
+
+def test_the_opened_chat_fills_every_slot(wired):
     """Die Persona-Auswahl muss jeden Slot der 47er-Liste bedienen."""
     persona = {"name": "LEAH", "description": "Test", "prompt": "Du bist LEAH."}
-    updates = wired.ui._persona_selected_updates(
-        "leah", persona, "Hallo {persona_name} ({model_name})", "Frag mich was"
-    )
+    updates = wired.ui._chat_opened_updates("leah", persona, "Frag mich was")
     assert len(updates) == len(PERSONA_OUTPUT_KEYS)
 
 
@@ -425,7 +484,7 @@ def test_every_function_card_carries_its_own_icon(wired):
     nur in Strichzeichnung.
     """
     icons = _card_icons(wired)
-    assert len(icons) == 5, f"erwartet 4 Karten + Ask-All-Leiste, gefunden {len(icons)}"
+    assert len(icons) == 4, f"erwartet 4 Karten, gefunden {len(icons)}"
     assert len(set(icons)) == 4, "zwei Karten teilen sich ein Icon"
 
 

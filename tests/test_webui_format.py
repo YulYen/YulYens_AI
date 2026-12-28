@@ -11,7 +11,7 @@ from yulyen_ai.config.texts import Texts
 from yulyen_ai.core.streaming_provider import StreamStats
 from yulyen_ai.storage import ConversationRef
 from yulyen_ai.ui.webui_format import (
-    context_bar,
+    chat_header,
     conversation_markdown,
     format_ask_all_results,
     format_status_line,
@@ -91,7 +91,6 @@ def test_status_line_shows_context_fill():
 
     assert "8.192" in line
     assert "%" in line
-    assert "█" in line or "░" in line
 
 
 def test_status_line_highlights_once_compression_kicks_in():
@@ -99,8 +98,8 @@ def test_status_line_highlights_once_compression_kicks_in():
     small = [{"role": "user", "content": "kurz"}]
     huge = [{"role": "user", "content": "x" * 4000}]
 
-    assert not format_status_line(T, {"num_ctx": 1000}, small, None).startswith("**")
-    assert format_status_line(T, {"num_ctx": 1000}, huge, None).startswith("**")
+    assert not format_status_line(T, {"num_ctx": 1000}, small, None).count("<b>")
+    assert format_status_line(T, {"num_ctx": 1000}, huge, None).count("<b>")
 
 
 def test_status_line_reports_speed_and_first_token():
@@ -117,13 +116,15 @@ def test_status_line_stays_empty_without_context_limit_and_stats():
     assert format_status_line(T, None, [], None) == ""
 
 
-def test_context_bar_fills_proportionally():
-    assert context_bar(0.0, width=4) == "░░░░"
-    assert context_bar(1.0, width=4) == "████"
-    assert context_bar(0.5, width=4) == "██░░"
-    # Werte außerhalb von 0..1 dürfen den Balken nicht sprengen
-    assert len(context_bar(5.0, width=4)) == 4
-    assert len(context_bar(-1.0, width=4)) == 4
+def test_the_chat_header_shows_user_input_as_text():
+    """Gastname und Dialog-Auftrag stammen vom Nutzer und landen in HTML."""
+    header = chat_header("<b>Pirat</b>", "wortkarg\n\nund <i>laut</i>", "m:1")
+
+    assert "&lt;b&gt;Pirat&lt;/b&gt;" in header
+    assert "<i>" not in header
+    assert "m:1" in header
+    # Eine Leerzeile beendete den HTML-Block im Markdown.
+    assert "\n" not in header
 
 
 # ---- Chatverlauf und Gesprächs-Markdown -------------------------------------

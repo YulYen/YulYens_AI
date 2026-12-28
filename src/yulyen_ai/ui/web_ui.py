@@ -6,8 +6,7 @@ import os
 import shutil
 import tempfile
 import threading
-import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -20,24 +19,24 @@ from yulyen_ai.rss.feeds import _rss_cache_of
 from yulyen_ai.ui.continuation import GUEST_APP as _GUEST_APP
 from yulyen_ai.ui.continuation import continuable_persona
 from yulyen_ai.ui.history_access import ConversationHistory
-from yulyen_ai.ui.self_talk import SelfTalkRunner
 from yulyen_ai.ui.session import SessionContext
 from yulyen_ai.ui.webui_ask_all import AskAllController
-from yulyen_ai.ui.webui_chat import STREAM_FLUSH_INTERVAL_S, ChatController
+from yulyen_ai.ui.webui_chat import ChatController
 from yulyen_ai.ui.webui_events import bind_events
 from yulyen_ai.ui.webui_features import WebFeatures
 from yulyen_ai.ui.webui_format import (
     ChatMessage,
-    bot_bubble,
+    chat_header,
     conversation_markdown,
     messages_to_chat_history,
-    user_bubble,
 )
 from yulyen_ai.ui.webui_layout import (
     as_persona_outputs,
     build_ui,
+    history_outputs,
     theme_restore_js,
 )
+from yulyen_ai.ui.webui_self_talk import SelfTalkController
 from yulyen_ai.ui.webui_style import build_theme
 from yulyen_ai.wiki.lookup import (
     WikiLookup,
@@ -151,19 +150,16 @@ class WebUI:
         # zweiten Schalter haben (installiertes Paket, schreibende Ablage), war
         # nur an handgeschriebenen if-Blöcken zu erkennen.
         self.features = WebFeatures.detect(self.cfg, factory.get_store())
-        # Persona, Streamer, Kill-Switches und der Self-Talk-Runner gehören
-        # *nicht* hierher: die WebUI ist ein Singleton und bedient alle Browser
-        # gleichzeitig. Sie liegen in einem SessionContext pro Sitzung
-        # (`ui/session.py`) und werden als gr.State durchgereicht.
+        # Persona, Streamer und Kill-Switches gehören *nicht* hierher: die WebUI
+        # ist ein Singleton und bedient alle Browser gleichzeitig. Sie liegen in
+        # einem SessionContext pro Sitzung (`ui/session.py`) und werden als
+        # gr.State durchgereicht.
         # Schon hier aufgelöst, nicht erst in `launch()`: der Wert wird an den
         # AskAllController weitergereicht, und was weitergereicht wird, kommt
         # beim Bauen herein (siehe docs/entwurf/webui.md).
         self.ask_all_placeholder = str(
-            self.texts.get(
-                "ask_all_input_placeholder", "Stelle eine Frage an alle Personas …"
-            )
+            self.texts.get("ask_all_input_placeholder", "Deine Frage an alle …")
         )
-        self.self_talk_prompt_placeholder = ""
         self.rss_cfg = getattr(config, "rss", {}) or {}
         self.tts_cfg = getattr(config, "tts", {}) or {}
         # Die streamenden Antwortwege (#56). Sie halten keinen Sitzungszustand —
@@ -176,7 +172,10 @@ class WebUI:
             wiki,
             _rss_cache_of(factory),
             self.rss_cfg,
+            read_aloud=self.features.tts_read_aloud,
         )
+        # Der AI-Dialog (ui/webui_self_talk.py), ebenso ohne Sitzungszustand.
+        self.self_talk = SelfTalkController(self._t, factory, self.texts)
         # „Frage an alle" (siehe ui/webui_ask_all.py) — ebenfalls ohne
         # Sitzungszustand, deshalb genügt ein Exemplar.
         self.ask_all = AskAllController(
@@ -321,34 +320,26 @@ class WebUI:
         return {
             "selected_persona_state": gr.update(value=""),
             "grid_group": gr.update(visible=True),
-            "focus_group": gr.update(visible=False),
+            "chat_group": gr.update(visible=False),
             "focus_img": gr.update(value=None, visible=True),
             "focus_md": gr.update(value=""),
-            "greeting_md": gr.update(value="", visible=False),
-            "chatbot": gr.update(value=[], label="", visible=False),
+            "chatbot": gr.update(value=[]),
             "input_box": gr.update(value="", visible=False, interactive=False),
             "send_btn": gr.update(visible=False, interactive=False),
-            "new_chat_btn": gr.update(visible=False),
+            "back_btn": gr.update(visible=False),
             "history_state": self._reset_conversation_state(),
             "ask_all_group": gr.update(visible=False),
             "ask_all_results": gr.update(value="", visible=False),
-            "ask_all_question": gr.update(
-                value=self.ask_all_placeholder, visible=False, interactive=True
-            ),
-            "ask_all_submit": gr.update(visible=False, interactive=True),
-            "ask_all_new_chat": gr.update(visible=False),
+            "ask_all_question": gr.update(value="", interactive=True),
+            "ask_all_submit": gr.update(interactive=True),
             "ask_all_status": gr.update(value="", visible=False),
             "self_talk_group": gr.update(visible=False),
             "self_talk_status": gr.update(value="", visible=False),
             "self_talk_persona_a": gr.update(value=None, interactive=True),
             "self_talk_persona_b": gr.update(value=None, interactive=True),
-            "self_talk_prompt": gr.update(
-                value="",
-                visible=False,
-                interactive=True,
-                placeholder=self.self_talk_prompt_placeholder,
-            ),
-            "self_talk_start_btn": gr.update(visible=False, interactive=True),
+            "self_talk_prompt": gr.update(value="", interactive=True),
+            "self_talk_stop_btn": gr.update(visible=False),
+            "self_talk_again_btn": gr.update(visible=False),
             "briefing_btn": gr.update(visible=False),
             "read_aloud_btn": gr.update(visible=False),
             "tts_audio": gr.update(value=None, visible=False),
@@ -369,67 +360,59 @@ class WebUI:
             # stehengebliebene Suche zeigte beim nächsten Öffnen eine
             # gefilterte Liste, ohne dass das Feld noch sichtbar wäre.
             "history_search": gr.update(value=""),
-            "history_preview": gr.update(value=""),
-            # Muss zurück: ein gesetztes Häkchen überlebte sonst den Weg zur
-            # Startseite und der nächste Klick löschte ohne neue Bestätigung.
-            "history_confirm": gr.update(value=False),
+            **self._history_selection_updates(),
         }
 
-    def _persona_selected_updates(
+    def _chat_opened_updates(
         self,
         persona_key: str,
         persona: dict[str, Any],
-        greeting_template: str,
         input_placeholder: str,
-        user: str = "",
+        *,
         conversation_id: str = "",
-        image_path: str | None = "",
+        messages: list[Message] | None = None,
         app: str = "web",
     ) -> tuple:
-        display_name = persona["name"].title()
-        # Modell live lesen (Profi-Option) — und solo ggf. das eigene (#85).
-        model_name = self._chat_model(persona["name"], app)
-        greeting = greeting_template.format(
-            persona_name=display_name, model_name=model_name
-        )
-        focus_text = f"### {persona['name']}\n{persona['description']}"
+        """Ein Gespräch zeigen — frisch gewählt oder aus dem Verlauf geholt.
+
+        Beide Wege gehen hier durch: der Unterschied ist allein, ob schon
+        Nachrichten da sind.
+        """
+        name = str(persona["name"])
+        messages = list(messages or [])
+        read_aloud, regenerate = self.chat.answer_tool_updates(messages)
 
         updates = self._reset_updates()
         updates.update(
             selected_persona_state=gr.update(value=persona_key),
             grid_group=gr.update(visible=False),
-            focus_group=gr.update(visible=True),
+            chat_group=gr.update(visible=True),
             # Gast-Personas haben kein Portrait: Komponente ausblenden statt
             # einen leeren Bildrahmen zu zeigen (#28).
             focus_img=(
-                gr.update(
-                    value=self._persona_full_image_path(persona["name"]), visible=True
-                )
-                if image_path == ""
-                else gr.update(value=None, visible=False)
+                gr.update(value=None, visible=False)
+                if app == GUEST_APP
+                else gr.update(value=self._persona_full_image_path(name), visible=True)
             ),
-            focus_md=gr.update(value=focus_text),
-            greeting_md=gr.update(value=greeting, visible=True),
-            chatbot=gr.update(value=[], label=display_name, visible=True),
+            # Modell live lesen (Profi-Option) — und solo ggf. das eigene (#85).
+            focus_md=gr.update(
+                value=chat_header(
+                    name, persona["description"], self._chat_model(name, app)
+                )
+            ),
+            chatbot=gr.update(value=messages_to_chat_history(messages)),
             input_box=gr.update(
                 value="", visible=True, interactive=True, placeholder=input_placeholder
             ),
             send_btn=gr.update(visible=True, interactive=True),
-            new_chat_btn=gr.update(visible=True),
+            back_btn=gr.update(visible=True),
             briefing_btn=gr.update(visible=self.chat.briefing_enabled),
-            read_aloud_btn=gr.update(visible=self.features.tts_read_aloud),
+            read_aloud_btn=read_aloud,
+            regenerate_btn=regenerate,
+            history_state=messages,
+            # Ohne die ID schriebe eine Fortsetzung ins Leere: SqliteStore.append
+            # steigt bei leerer conversation_id sofort aus.
             conversation_state=conversation_id,
-            ask_all_question=gr.update(
-                value="",
-                visible=False,
-                interactive=True,
-                placeholder=self.ask_all_placeholder,
-            ),
-            # Regenerate ist ab Start sichtbar, aber erst nach einer Antwort
-            # sinnvoll; ein Klick davor bringt nur einen Hinweis-Toast. Stop
-            # erscheint ausschließlich während eines laufenden Streams.
-            regenerate_btn=gr.update(visible=True, interactive=True),
-            stop_btn=gr.update(visible=False),
         )
         return as_persona_outputs(updates)
 
@@ -443,7 +426,6 @@ class WebUI:
         *,
         key: str = "",
         persona_info: dict[str, dict[str, Any]] | None = None,
-        greeting_template: str = "",
         input_placeholder: str = "",
     ) -> tuple:
         persona = (persona_info or {}).get(key)
@@ -459,22 +441,15 @@ class WebUI:
         self._stamp_user(session, user)
         conversation_id = self._open_conversation(persona_name, user)
         self._stamp_conversation(session, conversation_id)
-        return self._persona_selected_updates(
-            key,
-            persona,
-            greeting_template,
-            input_placeholder,
-            user=user,
-            conversation_id=conversation_id,
+        return self._chat_opened_updates(
+            key, persona, input_placeholder, conversation_id=conversation_id
         )
 
     def _on_reset_to_start(self, session: SessionContext) -> tuple:
         self.ask_all.cancel(session)
         # Zusätzlich zum `cancels` am Reset-Button: das cancels bricht nur den
         # asyncio-Task ab, der Kill-Switch beendet die Arbeit im Backend (#35).
-        stop = session.stream_stop
-        if stop is not None:
-            stop.set()
+        session.request_stream_stop()
         session.clear_persona()
         return self._reset_ui_updates()
 
@@ -572,14 +547,7 @@ class WebUI:
         updates.update(
             grid_group=gr.update(visible=False),
             ask_all_group=gr.update(visible=True),
-            ask_all_question=gr.update(
-                value="",
-                visible=True,
-                interactive=True,
-                placeholder=self.ask_all_placeholder,
-            ),
-            ask_all_submit=gr.update(visible=True, interactive=True),
-            ask_all_new_chat=gr.update(visible=True),
+            back_btn=gr.update(visible=True),
         )
         return as_persona_outputs(updates)
 
@@ -594,20 +562,46 @@ class WebUI:
             fallback_user=self._fallback_user(),
         )
 
-    def _on_show_history(self, session: SessionContext, user: str) -> tuple:
-        session.clear_persona()
+    def _history_selection_updates(self, preview: str = "") -> dict[str, Any]:
+        """Alles, was an *einem* gewählten Gespräch hängt; ohne Vorschau: keins.
+
+        Mit jeder neuen Auswahl geht auch die Rückfrage zum Löschen weg — ein
+        „Ja" gilt nur für das Gespräch, nach dem gefragt wurde.
+        """
+        chosen = bool(preview)
+        return {
+            "history_preview": gr.update(value=preview, visible=chosen),
+            "history_open_btn": gr.update(interactive=chosen),
+            "history_export_btn": gr.update(interactive=chosen),
+            "history_delete_btn": gr.update(interactive=chosen),
+            "history_confirm_row": gr.update(visible=False),
+            "history_file": gr.update(value=None, visible=False),
+        }
+
+    def _history_view_updates(
+        self,
+        user: str,
+        status: str = "",
+        selected: str | None = None,
+        preview: str = "",
+    ) -> tuple:
+        """Die Verlauf-Seite, wahlweise mit Meldung und gewähltem Gespräch."""
         choices = self._history.choices(user)
+        status = status or ("" if choices else self._t("history_empty"))
         updates = self._reset_updates()
         updates.update(
             grid_group=gr.update(visible=False),
-            new_chat_btn=gr.update(visible=True),
+            back_btn=gr.update(visible=True),
             history_group=gr.update(visible=True),
-            history_pick=gr.update(choices=choices, value=None),
-            history_status=gr.update(
-                value=self._t("history_empty"), visible=not choices
-            ),
+            history_pick=gr.update(choices=choices, value=selected),
+            history_status=gr.update(value=status, visible=bool(status)),
+            **self._history_selection_updates(preview),
         )
         return as_persona_outputs(updates)
+
+    def _on_show_history(self, session: SessionContext, user: str) -> tuple:
+        session.clear_persona()
+        return self._history_view_updates(user)
 
     def _on_history_search(self, query: str | None, user: str) -> tuple:
         """Schränkt die Auswahlliste auf die Fundstellen ein (#49).
@@ -618,19 +612,25 @@ class WebUI:
         Zustand, den die Liste nicht mehr zeigt.
         """
         choices = self._history.search_choices(query or "", user)
-        return (
-            gr.update(choices=choices, value=None),
-            gr.update(value=""),
-            gr.update(value=self._t("history_search_empty"), visible=not choices),
+        return history_outputs(
+            history_pick=gr.update(choices=choices, value=None),
+            history_status=gr.update(
+                value=self._t("history_search_empty"), visible=not choices
+            ),
+            **self._history_selection_updates(),
         )
 
-    def _on_history_selected(self, conversation_id: str | None, user: str) -> Any:
-        """Vorschau des gewählten Gesprächs."""
+    def _on_history_selected(self, conversation_id: str | None, user: str) -> tuple:
+        """Vorschau des gewählten Gesprächs; erst jetzt sind die Knöpfe wach."""
         loaded = self._history.load(conversation_id, user)
         if loaded is None:
-            return gr.update(value="")
+            return history_outputs(**self._history_selection_updates())
         ref, messages = loaded
-        return gr.update(value=conversation_markdown(ref, messages, self._t))
+        preview = conversation_markdown(ref, messages, self._t)
+        return history_outputs(
+            history_status=gr.update(value="", visible=False),
+            **self._history_selection_updates(preview),
+        )
 
     # Die Regel selbst steht in ui/continuation.py.
     _continuable_persona = staticmethod(continuable_persona)
@@ -646,36 +646,19 @@ class WebUI:
         """Gespräch in den Chat holen — fortsetzbar, nicht nur ansehbar."""
         loaded = self._history.load(conversation_id, user)
         if loaded is None:
-            updates = self._reset_updates()
-            updates.update(
-                grid_group=gr.update(visible=False),
-                new_chat_btn=gr.update(visible=True),
-                history_group=gr.update(visible=True),
-                history_status=gr.update(
-                    value=self._t("history_not_found"), visible=True
-                ),
-            )
-            return as_persona_outputs(updates)
+            return self._history_view_updates(user, self._t("history_not_found"))
 
         ref, messages = loaded
         persona = self._continuable_persona(ref.persona, ref.app, persona_info)
         if not persona:
             # Gast-Personas leben nur in ihrer Sitzung; ihr Verlauf bleibt
             # lesbar, fortsetzen lässt er sich ohne den Prompt aber nicht.
-            updates = self._reset_updates()
-            updates.update(
-                grid_group=gr.update(visible=False),
-                new_chat_btn=gr.update(visible=True),
-                history_group=gr.update(visible=True),
-                history_preview=gr.update(
-                    value=conversation_markdown(ref, messages, self._t)
-                ),
-                history_status=gr.update(
-                    value=self._t("history_persona_gone", persona=ref.persona),
-                    visible=True,
-                ),
+            return self._history_view_updates(
+                user,
+                self._t("history_persona_gone", persona=ref.persona),
+                selected=ref.id,
+                preview=conversation_markdown(ref, messages, self._t),
             )
-            return as_persona_outputs(updates)
 
         persona_name = str(persona["name"])
         session.bot = persona_name
@@ -683,8 +666,12 @@ class WebUI:
         self._stamp_user(session, ref.user)
         self._stamp_conversation(session, ref.id)
 
-        return self._conversation_loaded_updates(
-            ref.persona.lower(), persona, messages, input_placeholder, ref.id
+        return self._chat_opened_updates(
+            ref.persona.lower(),
+            persona,
+            input_placeholder,
+            conversation_id=ref.id,
+            messages=messages,
         )
 
     def _on_history_export(
@@ -698,31 +685,17 @@ class WebUI:
         path.write_text(conversation_markdown(ref, messages, self._t), encoding="utf-8")
         return gr.update(value=str(path), visible=True)
 
-    def _on_history_delete(
-        self, conversation_id: str | None, confirmed: bool, user: str
-    ) -> tuple:
-        """Löschen ist endgültig — deshalb nur mit gesetztem Häkchen."""
-        if not confirmed:
-            return (
-                gr.update(),
-                gr.update(),
-                gr.update(value=self._t("history_confirm_first"), visible=True),
-                gr.update(),
-                gr.update(),
-            )
-
+    def _on_history_delete(self, conversation_id: str | None, user: str) -> tuple:
+        """Löschen ist endgültig — hierher kommt nur das „Ja" der Rückfrage."""
         # Nur eigene Gespräche: das Löschen ist der einzige der vier
         # Verlauf-Wege, der sich nicht rückgängig machen lässt.
         deleted = self._history.delete(conversation_id, user)
-        choices = self._history.choices(user)
         message = "history_deleted" if deleted else "history_not_found"
-        return (
-            gr.update(choices=choices, value=None),
-            gr.update(value=""),
-            gr.update(value=self._t(message), visible=True),
-            gr.update(value=None, visible=False),
-            # Häkchen zurücksetzen, damit der nächste Klick nicht durchrutscht.
-            gr.update(value=False),
+        return history_outputs(
+            history_pick=gr.update(choices=self._history.choices(user), value=None),
+            history_search=gr.update(value=""),
+            history_status=gr.update(value=self._t(message), visible=True),
+            **self._history_selection_updates(),
         )
 
     def _on_show_guest(self, session: SessionContext) -> tuple:
@@ -732,7 +705,7 @@ class WebUI:
         updates.update(
             grid_group=gr.update(visible=False),
             # Rückweg zur Startseite, solange noch kein Gast läuft
-            new_chat_btn=gr.update(visible=True),
+            back_btn=gr.update(visible=True),
             guest_group=gr.update(visible=True),
         )
         return as_persona_outputs(updates)
@@ -745,7 +718,6 @@ class WebUI:
         temperature: float | None,
         user: str,
         *,
-        greeting_template: str = "",
         input_placeholder: str = "",
     ) -> tuple:
         """Gast-Persona anlegen — nur im Sitzungsspeicher, kein YAML.
@@ -761,7 +733,7 @@ class WebUI:
             updates = self._reset_updates()
             updates.update(
                 grid_group=gr.update(visible=False),
-                new_chat_btn=gr.update(visible=True),
+                back_btn=gr.update(visible=True),
                 guest_group=gr.update(visible=True),
                 guest_status=gr.update(
                     value=self._t("guest_missing_fields"), visible=True
@@ -780,190 +752,22 @@ class WebUI:
         logging.info("Gast-Persona '%s' gestartet (nur Sitzung)", name)
 
         persona = {"name": name, "description": self._t("guest_description")}
-        guest_updates = self._persona_selected_updates(
+        # Als GUEST_APP: kein Bild, und immer das gemeinsame Modell (#85).
+        return self._chat_opened_updates(
             name.lower(),
             persona,
-            greeting_template,
             input_placeholder,
-            user=user,
             conversation_id=conversation_id,
-            # Der Gast hat kein Bild — lieber leer als ein toter Pfad.
-            image_path=None,
-            # Der Gast spielt immer auf dem gemeinsamen Modell (#85).
             app=GUEST_APP,
         )
-        return guest_updates
 
     def _on_show_self_talk(self, session: SessionContext) -> tuple:
         session.clear_persona()
-        session.self_talk_runner = None
         updates = self._reset_updates()
         updates.update(
             grid_group=gr.update(visible=False),
-            # Rückweg zur Startseite, solange noch kein Dialog läuft
-            new_chat_btn=gr.update(visible=True),
+            back_btn=gr.update(visible=True),
             self_talk_group=gr.update(visible=True),
-            self_talk_prompt=gr.update(
-                value="",
-                visible=True,
-                interactive=True,
-                placeholder=self.self_talk_prompt_placeholder,
-            ),
-            self_talk_start_btn=gr.update(visible=True, interactive=True),
-        )
-        return as_persona_outputs(updates)
-
-    def _on_start_self_talk(
-        self,
-        session: SessionContext,
-        persona_a: str | None,
-        persona_b: str | None,
-        start_prompt: str | None,
-    ) -> tuple:
-        persona_a = (persona_a or "").strip()
-        persona_b = (persona_b or "").strip()
-        start_prompt = (start_prompt or "").strip()
-        session.self_talk_runner = None
-
-        if not persona_a or not persona_b:
-            msg = self._t("self_talk_persona_required")
-            return (
-                gr.update(value=msg, visible=True),
-                gr.update(value=[], visible=False),
-                [],
-                gr.update(value="", visible=False, interactive=False),
-                gr.update(visible=False, interactive=False),
-                gr.update(visible=False),
-            )
-
-        if persona_a == persona_b:
-            msg = self._t("self_talk_persona_distinct_required")
-            return (
-                gr.update(value=msg, visible=True),
-                gr.update(value=[], visible=False),
-                [],
-                gr.update(value="", visible=False, interactive=False),
-                gr.update(visible=False, interactive=False),
-                gr.update(visible=False),
-            )
-
-        if not start_prompt:
-            msg = self._t("terminal_self_talk_initial_prompt_required")
-            return (
-                gr.update(value=msg, visible=True),
-                gr.update(value=[], visible=False),
-                [],
-                gr.update(value="", visible=False, interactive=False),
-                gr.update(visible=False, interactive=False),
-                gr.update(visible=False),
-            )
-
-        session.self_talk_runner = SelfTalkRunner(
-            self.factory,
-            self.texts,
-            persona_a,
-            persona_b,
-            start_prompt,
-        )
-        title = self._t(
-            "self_talk_chat_label", persona_a=persona_a, persona_b=persona_b
-        )
-        chat_history = [user_bubble(start_prompt)]
-        history_state = [{"role": "user", "content": start_prompt}]
-        return (
-            gr.update(value="", visible=False),
-            gr.update(value=chat_history, label=title, visible=True),
-            history_state,
-            gr.update(value="", visible=False, interactive=False),
-            gr.update(visible=False, interactive=False),
-            gr.update(visible=True),
-        )
-
-    def _run_self_talk_stream(
-        self,
-        session: SessionContext,
-        chat_history: list[ChatMessage],
-        history_state: list[Message],
-    ) -> Iterator[tuple[list[ChatMessage], list[Message]]]:
-        runner = session.self_talk_runner
-        if runner is None:
-            return
-
-        chat_history = list(chat_history or [])
-        history_state = list(history_state or [])
-        # Stop wirkt hier zwischen den Turns, nicht mitten drin: run_turn() holt
-        # die Antwort in einem Zug ab, es gibt keinen Token-Strom zum Abbrechen.
-        stop = self.chat._arm_stream_stop(session)
-        try:
-            while True:
-                if self.chat._stop_requested(session, stop):
-                    break
-                persona_name, reply, should_stop, _ = runner.run_turn()
-                shown_reply = f"{persona_name}: {reply}"
-                # run_turn() liefert die Antwort bereits komplett; die
-                # Zeichen-Schleife war reine Schreibmaschinen-Animation (ein
-                # Websocket-Frame pro Zeichen). Mit der 0.1-s-Drossel erscheint
-                # die Nachricht in wenigen großen Updates statt in len(reply).
-                progressive = ""
-                last_flush = 0.0
-                for token in shown_reply:
-                    progressive += token
-                    now = time.monotonic()
-                    if now - last_flush >= STREAM_FLUSH_INTERVAL_S:
-                        last_flush = now
-                        yield chat_history + [bot_bubble(progressive)], history_state
-                chat_history.append(bot_bubble(shown_reply))
-                history_state.append({"role": "assistant", "content": shown_reply})
-                yield chat_history, history_state
-                if should_stop:
-                    break
-        finally:
-            if session.stream_stop is stop:
-                session.stream_stop = None
-
-    def _conversation_loaded_updates(
-        self,
-        persona_key: str,
-        persona: dict[str, Any],
-        messages: list[Message],
-        input_placeholder: str,
-        conversation_id: str,
-    ) -> tuple:
-        display_name = persona["name"].title()
-        focus_text = f"### {persona['name']}\n{persona['description']}"
-        chat_history = messages_to_chat_history(messages)
-
-        greeting = self._t("history_opened", persona_name=display_name)
-
-        updates = self._reset_updates()
-        updates.update(
-            selected_persona_state=gr.update(value=persona_key),
-            grid_group=gr.update(visible=False),
-            focus_group=gr.update(visible=True),
-            focus_img=gr.update(value=self._persona_full_image_path(persona["name"])),
-            focus_md=gr.update(value=focus_text),
-            greeting_md=gr.update(value=greeting, visible=True),
-            chatbot=gr.update(value=chat_history, label=display_name, visible=True),
-            input_box=gr.update(
-                value="", visible=True, interactive=True, placeholder=input_placeholder
-            ),
-            send_btn=gr.update(visible=True, interactive=True),
-            new_chat_btn=gr.update(visible=True),
-            briefing_btn=gr.update(visible=self.chat.briefing_enabled),
-            read_aloud_btn=gr.update(visible=self.features.tts_read_aloud),
-            history_state=messages,
-            ask_all_question=gr.update(
-                value="",
-                visible=False,
-                interactive=True,
-                placeholder=self.ask_all_placeholder,
-            ),
-            # Ohne die ID schriebe die Fortsetzung ins Leere: SqliteStore.append
-            # steigt bei leerer conversation_id sofort aus.
-            conversation_state=conversation_id,
-            # Wie beim frischen Gespräch — hier ist die letzte Antwort sogar
-            # schon da, die „Nochmal" neu erzeugen soll.
-            regenerate_btn=gr.update(visible=True, interactive=True),
         )
         return as_persona_outputs(updates)
 
@@ -1014,13 +818,9 @@ class WebUI:
         default_model = str(self.factory.default_model())
         project_title = ui.get("project_name")
         choose_persona_txt = ui.get("web_solo_hint", ui.get("choose_persona"))
-        new_chat_label = ui.get("new_chat")
+        back_label = ui.get("web_back_button", "← Zur Auswahl")
         send_button_label = ui.get("send_button")
-        # Mit Fallback wie die Lookups darunter: ohne ihn liefert ein
-        # fehlender Locale-Schlüssel `None`, und das geht bis in
-        # `greeting_template.format(...)` durch.
         input_placeholder = str(ui.get("input_placeholder", ""))
-        greeting_template = str(ui.get("greeting", ""))
         persona_btn_suffix = ui.get("persona_button_suffix")
         ask_all_button_label = ui.get("ask_all_button_label", "Frage an alle")
         ask_all_title = ui.get("ask_all_title", "Frage an alle Personas")
@@ -1038,6 +838,7 @@ class WebUI:
         self_talk_persona_b_label = ui.get("self_talk_persona_b_label", "Persona B")
         self_talk_prompt_label = ui.get("self_talk_prompt_label", "Start-Prompt")
         self_talk_start_label = ui.get("self_talk_start_label", "AI Dialog starten")
+        self_talk_again_label = ui.get("self_talk_again_label", "Neuer Dialog")
         self_talk_prompt_placeholder = ui.get(
             "self_talk_prompt_placeholder", "Gib den Start-Prompt ein …"
         )
@@ -1076,9 +877,11 @@ class WebUI:
         history_open_label = ui.get("history_open_label", "Öffnen")
         history_export_label = ui.get("history_export_label", "Als Markdown")
         history_delete_label = ui.get("history_delete_label", "Löschen")
-        history_confirm_label = ui.get("history_confirm_label", "Löschen bestätigen")
-
-        self.self_talk_prompt_placeholder = self_talk_prompt_placeholder
+        history_confirm_question = ui.get(
+            "history_confirm_question", "Dieses Gespräch endgültig löschen?"
+        )
+        history_confirm_yes_label = ui.get("history_confirm_yes_label", "Ja, löschen")
+        history_confirm_no_label = ui.get("history_confirm_no_label", "Abbrechen")
 
         persona_info = {p["name"].lower(): p for p in _load_system_prompts()}
 
@@ -1095,7 +898,7 @@ class WebUI:
             orchestra_hint=self._orchestra_hint(),
             persona_btn_suffix=persona_btn_suffix,
             input_placeholder=input_placeholder,
-            new_chat_label=new_chat_label,
+            back_label=back_label,
             send_button_label=send_button_label,
             ask_all_button_label=ask_all_button_label,
             ask_all_title=ask_all_title,
@@ -1109,6 +912,7 @@ class WebUI:
             self_talk_persona_b_label=self_talk_persona_b_label,
             self_talk_prompt_label=self_talk_prompt_label,
             self_talk_start_label=self_talk_start_label,
+            self_talk_again_label=self_talk_again_label,
             self_talk_prompt_placeholder=self_talk_prompt_placeholder,
             advanced_label=advanced_label,
             model_dropdown_label=model_dropdown_label,
@@ -1138,7 +942,9 @@ class WebUI:
             history_open_label=history_open_label,
             history_export_label=history_export_label,
             history_delete_label=history_delete_label,
-            history_confirm_label=history_confirm_label,
+            history_confirm_question=history_confirm_question,
+            history_confirm_yes_label=history_confirm_yes_label,
+            history_confirm_no_label=history_confirm_no_label,
             history_enabled=self.features.history,
         )
         # Gradio 4.x requires events to be bound within a Blocks context.
@@ -1149,7 +955,6 @@ class WebUI:
                 self,
                 components,
                 persona_info,
-                greeting_template,
                 input_placeholder,
             )
         self._start_server(demo)

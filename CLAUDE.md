@@ -297,6 +297,8 @@ meist ein Fehler, der genau so passiert ist — steht in der verlinkten Datei.
 - **`launch(js=…)` will einen Anweisungsblock, `click(js=…)` eine
   Pfeilfunktion** — die Verwechslung ist stumm. Ein Link ist ein Reload und
   damit eine neue Sitzung; alles rein Clientseitige gehört in `js=`.
+- **Ein ausgeliefertes Update-Dict ist verbraucht** (Gradio nimmt den `value`
+  heraus) — nie zweimal yielden; der Schluss-Yield nennt den vollen Stand.
 - **Die Startseite hat drei Ränge (#68):** Personas groß, Orchester als flache
   Zeile, alles andere unter „Mehr". Die Akzentfarbe steht nur in
   `ui/webui_style.py`; `theme=` wirkt nur an `launch()`.
@@ -315,6 +317,8 @@ meist ein Fehler, der genau so passiert ist — steht in der verlinkten Datei.
   `user`-Nachricht; gekürzt mit Marker; von der ruhigsten Persona nur
   `INHERITED_OPTIONS` (`config.personas.quietest_persona_name`).
 - **Broadcast:** ein Token-Event trägt nur sein Token (sonst quadratisch).
+- **Der AI-Dialog hat keine Obergrenze** (Yul, 2026-12-27) — keine Rundenzahl
+  einbauen; er endet per Schlusswort, Stop oder totem Modell.
 - **Solo/Orchester (#85):** wer mehrere Personas zusammenspielen lässt, nimmt
   `get_streamer_for_orchestra`, nie `get_streamer_for_persona` (das ist das
   Solo mit eigenem Modell); der Gast bekommt nie ein eigenes Modell.

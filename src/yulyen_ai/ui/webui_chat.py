@@ -20,8 +20,8 @@ die das Projekt teuer erkauft hat und die man beim Umbau leicht umdreht.
 
 3. **Der Kill-Switch wird über Identität geprüft, nicht über den Wert.** Ein
    neuer Stream ersetzt `session.stream_stop`; ein noch laufender alter
-   Generator darf auf den Schalter des neuen nicht reagieren. Deshalb
-   `session.stream_stop is stop` und nicht `stop.is_set()` allein.
+   Generator darf auf den Schalter des neuen nicht reagieren. Deshalb immer
+   `session.stop_requested(stop)` und nicht `stop.is_set()` allein.
 
 4. **Hinweis-Bubbles bleiben aus der LLM-History heraus.** Wiki-Hinweis,
    RSS-Hinweis, Kompressionswarnung stehen in derselben Spalte wie eine Antwort,
@@ -39,7 +39,6 @@ Jetzt ist der Cache die einzige Eingabe und die beiden Schalter sind Properties.
 from __future__ import annotations
 
 import logging
-import threading
 import time
 from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Any
@@ -60,6 +59,7 @@ from yulyen_ai.ui.webui_format import (
     format_wiki_sources,
     user_bubble,
 )
+from yulyen_ai.ui.webui_layout import STREAM_OUTPUT_KEYS
 from yulyen_ai.wiki.lookup import WikiLookup, WikiSnippet, inject_wiki_context
 
 if TYPE_CHECKING:
@@ -89,12 +89,15 @@ class ChatController:
         wiki: WikiLookup,
         rss_cache: RssCache,
         rss_cfg: dict | None = None,
+        *,
+        read_aloud: bool = False,
     ) -> None:
         self._t = t
         self.cfg = cfg
         self.wiki = wiki
         self.rss_cache = rss_cache
         self.rss_cfg = rss_cfg or {}
+        self.read_aloud = read_aloud
 
     # ---------- Abgeleitete Schalter ----------
     @property
@@ -185,23 +188,6 @@ class ChatController:
     def wiki_sources_unchanged() -> tuple:
         return gr.update(), gr.update()
 
-    # ---------- Kill-Switch (#35) ----------
-    @staticmethod
-    def _arm_stream_stop(session: SessionContext) -> threading.Event:
-        """Fresh kill switch for the stream that is about to start (#35)."""
-        stop = threading.Event()
-        session.stream_stop = stop
-        return stop
-
-    @staticmethod
-    def _stop_requested(session: SessionContext, stop: threading.Event) -> bool:
-        """True when *this* stream was asked to stop.
-
-        Identity check on purpose: a newer stream replaces `stream_stop`, and a
-        stale generator must not react to the new stream's switch.
-        """
-        return session.stream_stop is stop and stop.is_set()
-
     # ---------- Der Stream selbst ----------
     def stream_reply(
         self,
@@ -219,7 +205,7 @@ class ChatController:
         # den Socket schicken; last_flush=0.0 lässt den ersten Chunk sofort durch.
         reply = ""
         last_flush = 0.0
-        stop = self._arm_stream_stop(session)
+        stop = session.arm_stream_stop()
         stopped = False
         # Explizites Iterator-Handle, damit der Stream beim Stop deterministisch
         # geschlossen wird (close() löst das finally im Streaming-Provider aus und
@@ -235,7 +221,7 @@ class ChatController:
         tokens = streamer.stream(messages=message_history)
         try:
             for token in tokens:
-                if self._stop_requested(session, stop):
+                if session.stop_requested(stop):
                     stopped = True
                     break
                 reply += token
@@ -253,8 +239,7 @@ class ChatController:
             close = getattr(tokens, "close", None)
             if close is not None:
                 close()
-            if session.stream_stop is stop:
-                session.stream_stop = None
+            session.disarm_stream_stop(stop)
 
         if stopped:
             # Teilantwort behalten — sie ist der Grund, warum man abbricht.
@@ -434,12 +419,35 @@ class ChatController:
         return hint
 
     # ---------- Senden ⇄ Stop (#35) ----------
-    def streaming_button_updates(self, streaming: bool) -> tuple:
-        """Send ⇄ Stop tauschen; Regenerate währenddessen sperren (#35)."""
+    def answer_tool_updates(self, history: list[Message] | None) -> tuple:
+        """„Vorlesen" und „Nochmal" — nur da, wenn es eine Antwort gibt.
+
+        Beide beziehen sich auf die letzte Antwort. Vorher standen sie schon im
+        leeren Gespräch, und ein Klick brachte bloß eine Warnung.
+        """
+        last = history[-1] if history else {}
+        answered = last.get("role") == "assistant"
         return (
-            gr.update(visible=not streaming),
-            gr.update(visible=streaming),
-            gr.update(interactive=not streaming),
+            gr.update(visible=answered and self.read_aloud, interactive=True),
+            gr.update(visible=answered, interactive=True),
+        )
+
+    @staticmethod
+    def streaming_button_updates() -> tuple:
+        """Senden → Stop; was sich auf die letzte Antwort bezieht, ruht (#35)."""
+        return (
+            gr.update(visible=False),
+            gr.update(visible=True),
+            gr.update(interactive=False),
+            gr.update(interactive=False),
+        )
+
+    def idle_button_updates(self, history: list[Message] | None) -> tuple:
+        """Stop → Senden, dazu die Knöpfe zur eben fertigen Antwort."""
+        return (
+            gr.update(visible=True),
+            gr.update(visible=False),
+            *self.answer_tool_updates(history),
         )
 
     def with_controls(self, generator: Iterator[tuple]) -> Iterator[tuple]:
@@ -453,16 +461,31 @@ class ChatController:
         State-Werten geschickt — `gr.update()` ginge hier nicht, weil ein
         gr.State den Update-Marker als echten Wert übernehmen würde.
         """
-        streaming = self.streaming_button_updates(streaming=True)
-        unchanged = (gr.update(), gr.update(), gr.update())
-        last: tuple | None = None
-        first = True
+        streaming = self.streaming_button_updates()
+        unchanged = tuple(gr.update() for _ in streaming)
+        settled: tuple = ()
         for item in generator:
-            last = item
+            first = not settled
+            settled = self._settle(settled, item)
             yield (*item, *(streaming if first else unchanged))
-            first = False
-        if last is not None:
-            yield (*last, *self.streaming_button_updates(streaming=False))
+        if settled:
+            history = settled[STREAM_OUTPUT_KEYS.index("history_state")]
+            yield (*settled, *self.idle_button_updates(history))
+
+    @staticmethod
+    def _settle(settled: tuple, item: tuple) -> tuple:
+        """Der volle Stand nach `item`: Updates verschmolzen, Werte ersetzt.
+
+        Der Schluss-Yield schickt ihn komplett. Kommt er zu dicht hinter dem
+        vorigen an, verschluckt der Browser dessen Update; die Statuszeile und
+        die Quellen blieben dann leer. Es sind immer Kopien, denn Gradio nimmt
+        beim Ausliefern den `value` aus dem Update heraus.
+        """
+        before = settled or (None,) * len(item)
+        return tuple(
+            {**(old or {}), **new} if isinstance(new, dict) else new
+            for old, new in zip(before, item, strict=True)
+        )
 
     def respond_streaming_with_controls(
         self,
@@ -495,17 +518,16 @@ class ChatController:
             self.regenerate(session, chat_history, history_state)
         )
 
-    def on_stop_stream(self, session: SessionContext) -> tuple:
+    @staticmethod
+    def on_stop_stream(session: SessionContext) -> None:
         """Stoppt den laufenden Stream (#35).
 
         Eigenes Gradio-Event statt `cancels`: nur so läuft der Handler
         garantiert und der Generator kommt geordnet zum Ende — mit Teilantwort
-        im Verlauf, statt sie wegzuwerfen.
+        im Verlauf, statt sie wegzuwerfen. Die Knöpfe stellt dessen letzter
+        Yield zurück, nicht dieser Handler: er weiß nicht, ob eine Antwort steht.
         """
-        stop = session.stream_stop
-        if stop is not None:
-            stop.set()
-        return self.streaming_button_updates(streaming=False)
+        session.request_stream_stop()
 
     # ---------- Nochmal (#35) ----------
     def regenerate(

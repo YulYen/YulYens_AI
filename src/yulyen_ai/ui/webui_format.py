@@ -10,6 +10,7 @@ ohne dass die Handler-Logik verschoben wird.
 
 from __future__ import annotations
 
+from html import escape
 from typing import TYPE_CHECKING, Any
 
 from yulyen_ai.core.context_utils import approx_token_count
@@ -94,9 +95,19 @@ def messages_to_chat_history(messages: list[Message] | None) -> list[ChatMessage
     ]
 
 
-def context_bar(ratio: float, width: int = 12) -> str:
-    filled = max(0, min(width, round(ratio * width)))
-    return "█" * filled + "░" * (width - filled)
+def chat_header(name: str, description: str, model: str = "") -> str:
+    """Der Kopf über einem Gespräch: Name, Modell, Beschreibung.
+
+    Als HTML, damit das CSS jede Zeile einzeln fassen kann. Deshalb `escape`:
+    der Name eines Gastes und der Auftrag eines Dialogs sind Nutzereingaben.
+    """
+    model_part = f" <span class='model'>{escape(model)}</span>" if model else ""
+    # Eine Leerzeile beendete den HTML-Block, der Rest würde wieder Markdown.
+    one_line = " ".join(description.split())
+    return (
+        f"<div class='name'>{escape(name)}{model_part}</div>"
+        f"<div class='desc'>{escape(one_line)}</div>"
+    )
 
 
 def format_status_line(
@@ -111,31 +122,39 @@ def format_status_line(
     ``context_near_limit``, die Zeiten schrieb ``stream()`` bisher nur ins
     Logfile. Sichtbar erklärt der Balken die Kompressions-Meldung, *bevor*
     sie kommt.
+
+    Sichtbar sind die zwei Werte, auf die man schaut; die genauen Zahlen stehen
+    im Tooltip. Ausgeschrieben brach die Zeile auf dem Handy dreimal um.
     """
     parts: list[str] = []
+    details: list[str] = []
     limit = int((persona_options or {}).get("num_ctx") or 0)
     if limit > 0:
         used = approx_token_count(history or [])
         ratio = used / limit
-        text = t(
-            "web_status_context",
-            used=f"{used:,}".replace(",", "."),
-            limit=f"{limit:,}".replace(",", "."),
-            percent=f"{ratio * 100:.0f}",
-            bar=context_bar(ratio),
-        )
+        text = t("web_status_context", percent=f"{ratio * 100:.0f}")
         # Ab dieser Schwelle greift die Kompression — dann fett statt still.
-        parts.append(f"**{text}**" if ratio >= CONTEXT_FILL_WARN_RATIO else text)
+        parts.append(f"<b>{text}</b>" if ratio >= CONTEXT_FILL_WARN_RATIO else text)
+        details.append(
+            t(
+                "web_status_tokens",
+                used=f"{used:,}".replace(",", "."),
+                limit=f"{limit:,}".replace(",", "."),
+            )
+        )
 
     if stats is not None and stats.tokens:
         parts.append(
             t("web_status_speed", tokens_per_second=f"{stats.tokens_per_second:.1f}")
         )
         if stats.t_first_ms is not None:
-            parts.append(
+            details.append(
                 t("web_status_first_token", seconds=f"{stats.t_first_ms / 1000:.1f}")
             )
-    return " · ".join(parts)
+    if not parts:
+        return ""
+    title = escape(" · ".join(details), quote=True)
+    return f"<span title='{title}'>{' · '.join(parts)}</span>"
 
 
 def format_wiki_sources(snippets: list[WikiSnippet] | None, t: Any) -> str:

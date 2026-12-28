@@ -26,6 +26,8 @@ def build_theme() -> gr.themes.Base:
     """
     return gr.themes.Default(primary_hue=ACCENT, secondary_hue=ACCENT).set(
         color_accent="*primary_600",
+        link_text_color="*primary_700",
+        link_text_color_dark="*primary_400",
         button_primary_background_fill="*primary_700",
         button_primary_background_fill_hover="*primary_800",
         button_primary_background_fill_dark="*primary_700",
@@ -34,6 +36,9 @@ def build_theme() -> gr.themes.Base:
 
 
 PAGE_CSS = """
+/* Der Block, der dieses CSS trägt, ist sonst eine leere Zeile über der Seite. */
+.page-css { display: none !important; }
+
 /* ---- Startseite (#68) ---- */
 /* Gradios Group legt eine graue Fläche unter alles; hier tragen die Karten. */
 .start-page, .start-page > .styler {
@@ -200,13 +205,112 @@ PAGE_CSS = """
     .advanced-accordion > .label-wrap { padding-left: 14px; }
 }
 
+/* ---- Kopfzeile: Rückweg links, Theme-Umschalter rechts (#36/#69) ---- */
+.top-bar { align-items: center; justify-content: flex-end; }
+.top-bar button { flex: 0 0 auto; width: auto; min-width: 0; padding: 4px 12px; }
+/* Ein Knopf statt zweier Links — er zeigt an, wohin es geht, statt beide
+   Zustände gleichzeitig anzubieten. */
+#theme-toggle { font-size: 0.85rem; opacity: 0.75; }
+#theme-toggle:hover { opacity: 1; }
+.top-bar .back-btn {
+    margin-right: auto;
+    padding-left: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--link-text-color);
+}
+.top-bar .back-btn:hover { text-decoration: underline; }
+
+/* ---- Unterseiten ---- */
+/* Meldungen (Formularfehler, Rückfrage, Hinweis) heben sich vom Text ab. */
+.notice.block, .confirm-row {
+    padding: 10px 14px !important;
+    border-left: 3px solid var(--color-accent) !important;
+    border-radius: 6px;
+    background: var(--background-fill-secondary) !important;
+}
+.confirm-row { align-items: center !important; }
+.confirm-row > button.sm { flex: 0 0 auto; width: auto; min-width: 0; padding: 6px 14px; }
+/* Umrandet statt gefüllt: Löschen ist möglich, aber nicht der Vorschlag. */
+button.danger-btn {
+    background: transparent !important;
+    border: 1px solid var(--error-icon-color) !important;
+    color: var(--error-icon-color) !important;
+}
+button.danger-btn:hover:not(:disabled) {
+    background: var(--background-fill-secondary) !important;
+}
+/* Langer Eintrag, schmales Feld: Platz für den Pfeil lassen. */
+.secondary-wrap input[role="combobox"] {
+    margin-right: 28px;
+    text-overflow: ellipsis;
+}
+
 /* ---- Chat ---- */
-.chat-input-row { align-items: stretch; gap: 12px; }
-.new-chat-btn button { margin-top: 12px; }
-/* Chat-Header: Abstand zwischen Bild und Text, Text vertikal mittig.
-   !important nötig, weil Gradios Row-Styles (gap:1px) sonst gewinnen. */
-.focus-row { gap: 16px !important; }
-.focus-row > div { justify-content: center; }
+/* Alles außer dem Chat braucht rund --chat-around; der Rest des Fensters gehört
+   dem Gespräch. So steht die Eingabe ohne Scrollen da. */
+.gradio-container {
+    --chat-around: 350px;
+    --chat-height: max(240px, calc(100dvh - var(--chat-around)));
+    /* Statt Gradios `hidden`: das nähme der Eingabezeile unten ihr `sticky`. */
+    overflow: clip !important;
+}
+.chat { border-radius: 14px !important; }
+/* Gradios Papierkorb leert nur die *Anzeige*; das Modell behielte das alte
+   Gespräch. Abschalten lässt er sich nicht, also weg damit — neu anfangen geht
+   über „Zur Auswahl". In dieser Leiste sitzt sonst nichts. */
+.chat .icon-button-wrapper.top-panel { display: none !important; }
+.focus-row { align-items: center; gap: 14px !important; flex-wrap: nowrap !important; }
+/* Rundes Porträt, im Gesprächskopf wie bei „Frage an alle". Gradio gibt dem
+   Bild innen eine Mindestbreite, die es sonst aus der Mitte schiebt. */
+.focus-row > .portrait, .ask-all-strip > .portrait {
+    flex: 0 0 56px !important;
+    width: 56px !important;
+    min-width: 0 !important;
+    height: 56px;
+    border-radius: 50%;
+    overflow: hidden;
+}
+.portrait * { min-width: 0 !important; }
+.portrait img {
+    width: 56px !important;
+    height: 56px !important;
+    object-fit: cover !important;
+}
+.focus-row > .focus-text { flex: 1 1 0 !important; min-width: 0 !important; }
+.focus-text .name { font-weight: 600; font-size: 1.1rem; }
+.focus-text .model {
+    margin-left: 6px;
+    font-weight: 400;
+    font-size: 0.8rem;
+    font-family: var(--font-mono, monospace);
+    opacity: 0.7;
+}
+.focus-text .desc { font-size: 0.9rem; opacity: 0.75; }
+/* Knöpfe zur letzten Antwort: klein, links, dahinter die Kennzahlen (#36). */
+.chat-tools { align-items: center !important; gap: 8px !important; }
+.chat-tools > button.sm {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 0;
+    padding: 5px 12px;
+    font-size: 0.85rem;
+}
+.chat-tools > .chat-status { flex: 1 1 0; min-width: 0; }
+.chat-status p { font-size: 0.85rem; opacity: 0.75; }
+/* Die Eingabe bleibt am unteren Rand, auch wenn Quellen oder der Player den
+   Chat nach unten schieben. */
+.chat-input-row { align-items: stretch; gap: 12px !important; }
+.chat ~ .chat-input-row {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    padding-bottom: 8px;
+    background: var(--body-background-fill) !important;
+}
 /* Vorlesen-Player (TTS): schmal, ohne Beschriftung */
 .tts-audio { max-height: 80px; }
 /* Quellen (#32): der injizierte Text kann lang sein — scrollen lassen, statt
@@ -217,37 +321,44 @@ PAGE_CSS = """
     white-space: pre-wrap;
     opacity: 0.85;
 }
-/* Statuszeile (#36): Kennzahlen, keine Ansage — klein und leise */
-.chat-status {
-    font-size: 0.8rem;
-    opacity: 0.7;
-    font-family: var(--font-mono, monospace);
+
+/* ---- Verlauf ---- */
+.history-preview.block {
+    /* So hoch, dass Knöpfe und Rückfrage auch auf dem Handy im Bild bleiben. */
+    max-height: max(180px, calc(100dvh - 560px));
+    overflow-y: auto !important;
+    padding: 12px 18px !important;
+    border: 1px solid var(--border-color-primary) !important;
+    border-radius: 14px;
 }
+/* Der Titel ist die erste Frage, kein Seitentitel. */
+.history-preview h1 { font-size: 1.1rem !important; }
 
 /* ---- Frage an alle ---- */
-.ask-all-strip { justify-content: center; align-items: center; gap: 12px; }
-.ask-all-strip img { max-width: 250px; max-height: 160px; object-fit: contain; }
-.ask-all-strip .card-icon svg { height: 72px; width: 72px; }
+.ask-all-strip { justify-content: flex-start; gap: 12px !important; }
+.ask-all-verdict.block { border: none !important; padding: 0 !important; background: transparent; }
+.form:has(> .ask-all-verdict) { border: none; background: transparent; box-shadow: none; }
 /* Ergebnisse: Abschnitt pro Persona, dezent gerahmt */
-.ask-all-results {
-    border: 1px solid var(--border-color-primary, #e3e7ed);
-    border-radius: 10px;
-    padding: 4px 16px 12px;
-    background: var(--background-fill-primary, #fff);
+.ask-all-results.block {
+    border: 1px solid var(--border-color-primary) !important;
+    border-radius: 14px;
+    padding: 12px 18px !important;
 }
-.ask-all-results h3 { margin: 14px 0 6px; }
+.ask-all-results h3 { margin: 0 0 6px !important; }
+.ask-all-results hr {
+    margin: 14px 0 !important;
+    border-color: var(--border-color-primary) !important;
+}
 
-/* ---- Theme-Umschalter (#36/#69) ---- */
-/* Dezent oben rechts, stört den Kopf nicht. Ein Knopf statt zweier Links — er
-   zeigt an, wohin es geht, statt beide Zustände gleichzeitig anzubieten. */
-.theme-switch { justify-content: flex-end; }
-.theme-switch button {
-    flex: 0 0 auto;
-    width: auto;
-    min-width: 0;
-    font-size: 0.85rem;
-    padding: 4px 12px;
-    opacity: 0.75;
+@media (max-width: 640px) {
+    .chat-input-row > button { min-width: 0 !important; flex: 0 0 auto !important; padding: 0 14px; }
+    /* Die Kennzahlen passen hier nicht neben die Knöpfe: eigene Zeile, und
+       der Chat gibt sie her. */
+    .gradio-container { --chat-around: 382px; }
+    .chat-tools > .chat-status { min-width: 160px !important; }
+    .history-actions > button { min-width: 0 !important; padding: 10px 4px; white-space: nowrap; }
+    .history-actions > button:first-child { flex: 1 1 100% !important; }
+    /* Eine Zeile reicht: Name und Modell stehen schon darüber. */
+    .focus-text .desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
-.theme-switch button:hover { opacity: 1; }
 """
