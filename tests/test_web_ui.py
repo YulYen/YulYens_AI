@@ -1213,11 +1213,50 @@ def test_stop_button_ends_the_stream_and_keeps_the_partial_answer():
     assert outputs[-1][2][-1] == {"role": "assistant", "content": reply}
 
 
+def test_stop_before_the_first_word_leaves_the_question_open():
+    """Das Modell lädt noch: „Stop" wartet nicht darauf (#113).
+
+    Gesagt hat die Persona nichts, also steht auch nichts von ihr in Prompt und
+    Ablage — dieselbe Regel wie beim Ausfall (#112). „Nochmal" fragt erneut.
+    """
+    web_ui = _create_web_ui()
+    session = SessionContext()
+    session.bot = "LEAH"
+    release = threading.Event()
+    waited_out = []
+
+    def _loading(messages):
+        if not release.wait(5):
+            waited_out.append(True)
+        yield "zu spät"
+
+    session.streamer = streamer_double()
+    session.streamer.stream.side_effect = _loading
+    question = {"role": "user", "content": "Frage"}
+    threading.Timer(0.2, web_ui.chat.on_stop_stream, [session]).start()
+    try:
+        outputs = list(web_ui.chat.stream_reply(session, [question], []))
+    finally:
+        release.set()
+
+    assert not waited_out, "Stop hat auf das erste Wort gewartet"
+    _, chat, history, *_ = outputs[-1]
+    assert [bubble["content"] for bubble in chat] == ["web_stream_stopped_suffix"]
+    assert history == [question]
+    session.streamer.record_conversation.assert_called_once_with([question])
+    assert session.stream_stop is None
+
+    session.streamer.stream.side_effect = lambda messages: iter(["Antwort"])
+    *_, (_, chat, history, *_) = web_ui.chat.regenerate(session, chat, history)
+    assert [bubble["content"] for bubble in chat] == ["Antwort"]
+    assert history == [question, {"role": "assistant", "content": "Antwort"}]
+
+
 def test_a_stopped_stream_records_into_its_own_conversation():
     """Der Stream schreibt in *sein* Gespräch — auch wenn die Sitzung weiterzog.
 
     „Neues Gespräch" setzt den Kill-Switch und räumt die Persona ab; der alte
-    Generator bemerkt das erst beim nächsten Token. Wählt der Nutzer bis dahin
+    Generator bemerkt das erst einen Moment später. Wählt der Nutzer bis dahin
     eine andere Persona, hängt an der Sitzung schon deren Streamer — und der
     alte Stream las ihn erst *am Ende* aus der Sitzung: Frage und Teilantwort
     an LEAH landeten im frisch angelegten Gespräch mit DORIS.

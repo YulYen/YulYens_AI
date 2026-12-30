@@ -289,6 +289,8 @@ meist ein Fehler, der genau so passiert ist — steht in der verlinkten Datei.
 - **Button-Updates in denselben Yield** (`ChatController.with_controls`), nie
   als eigenes Event davor (+3,5 s). `cancels` bricht nur gequeuete Events ab und
   schließt keine Generatoren — für Abbruch einen Kill-Switch (`threading.Event`).
+- **Ein neuer Stream geht durch `core/stoppable.iter_until_stopped` (#113)** —
+  den Schalter in der Token-Schleife zu prüfen ist taub bis zum ersten Token.
 - **Ein Aufgerufener setzt den Kill-Switch seines Aufrufers nicht**; und für
   einen Zusammenbau, der an einer Nebenwirkung hängt, mindestens ein Test gegen
   das echte Gegenstück, nicht gegen eine Attrappe.

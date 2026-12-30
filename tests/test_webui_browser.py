@@ -70,6 +70,8 @@ def _slow_stream(self, model_name, messages, options=None, keep_alive=600):
     if "endegelaende" in str(messages):
         # Der AI-Dialog: nie ein Schlusswort, er läuft bis zum Stop.
         user_input = "noch ein Gedanke"
+    if "Modell laden" in user_input:
+        time.sleep(8)
     for word in f"ECHO: {user_input}".split(" "):
         time.sleep(0.12)
         yield {"message": {"content": word + " "}}
@@ -307,6 +309,22 @@ def test_the_send_button_turns_into_stop_while_streaming(page):
     expect(page.get_by_role("button", name="Senden", exact=False).first).to_be_visible(
         timeout=30_000
     )
+
+
+def test_stop_works_while_the_model_is_still_loading(page):
+    """#113: vorher tat der Klick nichts, bis das erste Wort kam."""
+    _pick_persona(page)
+    _ask(page, "Erst das Modell laden")
+    page.get_by_role("button", name="Stop").click(timeout=5_000)
+
+    bot = page.locator(".chat [data-testid=bot]")
+    expect(bot).to_have_text("…[abgebrochen]", timeout=3_000)
+    expect(page.get_by_role("button", name="Nochmal")).to_be_visible()
+
+    # Der alte Lauf hängt noch — die nächste Frage kommt trotzdem durch.
+    _ask(page, "Und jetzt")
+    expect(bot.nth(1)).to_contain_text("ECHO: Und jetzt", timeout=5_000)
+    expect(bot).to_have_count(2)
 
 
 def test_the_status_line_reports_context_and_speed_after_an_answer(page):

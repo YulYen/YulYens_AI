@@ -172,6 +172,35 @@ def test_the_kill_switch_stops_the_verdict_mid_stream():
     assert seen == ["a"]
 
 
+def test_the_kill_switch_stops_the_verdict_before_its_first_word():
+    """Nach vier Antworten liest das Modell erst einmal — ohne ein Token (#113)."""
+    stop, release = threading.Event(), threading.Event()
+    waited_out = []
+
+    def silent(messages):
+        if not release.wait(5):
+            waited_out.append(True)
+        yield "zu spät"
+
+    double = streamer_double()
+    double.stream.side_effect = silent
+    threading.Timer(0.2, stop.set).start()
+    try:
+        events = list(
+            iter_verdict(
+                _RecordingFactory(streamer=double),
+                "Frage?",
+                {"LEAH": "A", "DORIS": "B"},
+                stop_event=stop,
+            )
+        )
+    finally:
+        release.set()
+
+    assert not waited_out, "Stop hat auf das erste Wort gewartet"
+    assert events == [{"type": "done", "reply": ""}]
+
+
 def test_only_sampling_is_inherited_from_the_persona(monkeypatch):
     """Ein fremdes Ensemble darf die *Form* des Fazits nicht bestimmen.
 

@@ -142,8 +142,25 @@ um ein paar Sekunden und lässt es einmal werfen.
   endet dann mit der Frage, und „Nochmal" stellt sie erneut.
 - **„Stop" bei „Frage an alle" wartet auf kein Token.** Der parallele Broadcast
   sieht alle 0,1 s nach dem Kill-Switch und gibt den Workern danach zusammen
-  0,2 s. Vorher hätte er bis zu fünf Sekunden *je Persona* auf sie gewartet. Im
-  Einzelchat und im AI-Dialog gilt das noch nicht (#113).
+  0,2 s. Vorher hätte er bis zu fünf Sekunden *je Persona* auf sie gewartet.
+- **Alle anderen Streams gehen durch `core/stoppable.iter_until_stopped`
+  (#113, 2026-12-30):** Einzelchat, Briefing, AI-Dialog und Ask-All-Fazit. Ein
+  Thread zieht die Token, der Aufrufer sieht alle 0,1 s nach dem Schalter. Wer
+  einen neuen streamenden Weg baut, nimmt ihn, statt den Schalter in der
+  Token-Schleife zu prüfen; dort ist er taub, bis das erste Token kommt.
+  - **Der Thread läuft nie voraus.** Mit einem Puffer stünde
+    `SelfTalkRunner.finished` schon auf „fertig", während der Nutzer beim
+    dritten Wort anhält.
+  - **Der alte Lauf hängt noch am selben Streamer.** Bei „Frage an alle" bekommt
+    jede Frage frische, im Einzelchat nicht. Das geht gut, weil der Guard den
+    Eingang am Anfang des Streams prüft, der Moderator je Stream entsteht und ein
+    geschlossener Stream keine Kennzahlen setzt. Wer Zustand an den Streamer
+    hängt, den `stream()` am Ende schreibt, prüft das neu.
+  - **Ollama merkt den Stop erst mit den ersten Worten.** Einen Iterator, der
+    gerade wartet, kann niemand von außen schließen. Bis dahin steht eine neue
+    Frage womöglich dahinter an, bei `think: true` das ganze Denken lang.
+- **„Stop" vor dem ersten Wort ist keine Antwort.** Im Chat steht
+  „…[abgebrochen]", in Prompt und Ablage nichts — wie beim Ausfall.
 - **Gradio steckt jedes `gr.Image` in einen Knopf.** Auf der Startseite wählt er
   deshalb die Persona (`.select`) und heißt wie sie (`alt_text`). Die kleinen
   Porträts tun nichts: `visibility: hidden` am Knopf und `visible` am Bild nimmt
@@ -275,7 +292,8 @@ Streams liefen nach Cancel komplett durch). **Lösung im Projekt:** expliziter
 Kill-Switch — `SessionContext.ask_all_stop` (`threading.Event`) wird vom Reset-Handler
 (eigenes, zuverlässig laufendes Gradio-Event) gesetzt und stoppt die
 Broadcast-Worker direkt (`stop_event`-Parameter von `iter_broadcast_events_parallel`).
-Für neue streamende Handler dasselbe Muster verwenden, nicht auf `cancels` bauen.
+Für neue streamende Handler dasselbe Muster verwenden, nicht auf `cancels` bauen —
+für einen einzelnen Stream ist es `iter_until_stopped` (#113).
 
 ### ⚠️ Ein Aufgerufener fasst den Kill-Switch seines Aufrufers nicht an (#27)
 
@@ -313,8 +331,9 @@ Zugabe verloren.
 
 `stream_reply` las `session.streamer` am Ende noch einmal, um aufzuzeichnen.
 Die Sitzung kann bis dahin weitergezogen sein: „Neues Gespräch" setzt den
-Kill-Switch, der alte Generator bemerkt ihn aber erst beim nächsten Token —
-und bis das erste Token kommt, vergehen Sekunden. Wählte der Nutzer in der
+Kill-Switch, der alte Generator bemerkte ihn aber erst beim nächsten Token —
+und bis das erste Token kommt, vergehen Sekunden (seit #113 sind es höchstens
+0,1 s, die Regel gilt weiter). Wählte der Nutzer in der
 Zeit eine andere Persona, schrieb der alte Stream Frage und Teilantwort in
 deren frisch angelegtes Gespräch. Der Streamer wird deshalb einmal gebunden
 und bis zum Schluss benutzt; dieselbe Überlegung wie beim Kill-Switch, der

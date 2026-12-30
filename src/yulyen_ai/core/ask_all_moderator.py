@@ -33,6 +33,7 @@ from collections.abc import Iterator, Mapping
 from yulyen_ai.config import personas
 from yulyen_ai.config.config_singleton import Config
 from yulyen_ai.core.context_utils import chars_per_token
+from yulyen_ai.core.stoppable import iter_until_stopped
 
 # Interner Name des Moderator-Streamers. Er taucht nur im Log und im
 # JSONL-Mitschnitt auf — die Überschrift im UI kommt aus den Locales.
@@ -183,11 +184,12 @@ def iter_verdict(
     )
 
     parts: list[str] = []
-    token_stream = streamer.stream(messages=messages)
+    token_stream = iter_until_stopped(
+        streamer.stream(messages=messages),
+        lambda: stop_event is not None and stop_event.is_set(),
+    )
     try:
         for token in token_stream:
-            if stop_event is not None and stop_event.is_set():
-                break
             parts.append(token)
             yield {"type": "token", "token": token}
     finally:

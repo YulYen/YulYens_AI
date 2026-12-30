@@ -232,6 +232,11 @@ in them turns out to be wrong, it gets corrected in a later entry.
   a very quick answer.
 - **"Retry" is available right after opening a conversation from the
   history.** The button used to stay hidden until the next answer.
+- **"Stop" in the web UI works while the model is still loading.** In the single
+  chat, for the briefing, in the AI dialogue and during the Ask-All verdict it
+  used to take effect only once the first word had arrived. The question then
+  stays open, and "Retry" asks it again. Ollama itself notices at the first
+  words of the halted reply, so a new question may still have to wait for it.
 
 ## [3.0.0] - 2026-11-24
 
