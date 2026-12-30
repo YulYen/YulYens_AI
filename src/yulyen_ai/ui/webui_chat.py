@@ -28,8 +28,8 @@ die das Projekt teuer erkauft hat und die man beim Umbau leicht umdreht.
    sind aber keine: Das Modell soll sie nicht als eigenes Gesagtes lesen, und
    die Ablage spiegelt die History, nicht die Anzeige. Wer eine neue
    Hinweis-Bubble einführt, gibt sie nicht ins Kontextfenster. Dasselbe gilt für
-   einen Ausfall des Modells: die Frage bleibt offen, und „Nochmal" stellt sie
-   erneut.
+   einen Ausfall des Modells und für „Stop" vor dem ersten Wort: die Frage
+   bleibt offen, und „Nochmal" stellt sie erneut.
 
 5. **Jeder Yield vor dem ersten Token endet mit `waiting_bubble()`.** Als
    Anhängsel an die Yields, die es ohnehin gibt — ein eigener direkt dahinter
@@ -53,6 +53,7 @@ import gradio as gr
 
 from yulyen_ai.config.personas import get_drink
 from yulyen_ai.core.context_utils import context_near_limit, shrink_history_for_context
+from yulyen_ai.core.stoppable import iter_until_stopped
 from yulyen_ai.core.streaming_provider import StreamStats, split_llm_error
 from yulyen_ai.rss.feeds import RssCache, inject_rss_context
 from yulyen_ai.rss.trigger import feeds_for_question
@@ -214,24 +215,23 @@ class ChatController:
         reply = ""
         last_flush = 0.0
         stop = session.arm_stream_stop()
-        stopped = False
         # Explizites Iterator-Handle, damit der Stream beim Stop deterministisch
         # geschlossen wird (close() löst das finally im Streaming-Provider aus und
         # beendet damit den Ollama-Stream) statt erst irgendwann per GC.
         #
         # Der Streamer wird hier *einmal* gebunden und bis zum Schluss benutzt.
         # Die Sitzung kann währenddessen weiterziehen („Neues Gespräch", andere
-        # Persona): der Kill-Switch wirkt erst beim nächsten Token, und bis
-        # dahin hängt an `session.streamer` schon der Streamer des *neuen*
+        # Persona): bis dieser Generator den Kill-Switch bemerkt, hängt an
+        # `session.streamer` womöglich schon der Streamer des *neuen*
         # Gesprächs. Am Ende noch einmal aus der Sitzung gelesen, landeten
         # Frage und Teilantwort im falschen Gespräch.
         streamer = session.streamer
-        tokens = streamer.stream(messages=message_history)
+        tokens = iter_until_stopped(
+            streamer.stream(messages=message_history),
+            lambda: session.stop_requested(stop),
+        )
         try:
             for token in tokens:
-                if session.stop_requested(stop):
-                    stopped = True
-                    break
                 reply += token
                 now = time.monotonic()
                 if now - last_flush >= STREAM_FLUSH_INTERVAL_S:
@@ -244,21 +244,23 @@ class ChatController:
                         status_keep,
                     )
         finally:
-            close = getattr(tokens, "close", None)
-            if close is not None:
-                close()
+            tokens.close()
+            stopped = session.stop_requested(stop)
             session.disarm_stream_stop(stop)
 
+        # Angehalten vor dem ersten Wort (#113): die Persona hat nichts gesagt.
+        unanswered = stopped and not reply.strip()
         if stopped:
             # Teilantwort behalten — sie ist der Grund, warum man abbricht.
-            reply += self._t("web_stream_stopped_suffix")
+            reply = (reply + self._t("web_stream_stopped_suffix")).lstrip()
 
         # Finalize: add the completed reply to the history
         chat_history.append(bot_bubble(readable_reply(self._t, reply)))
         # Eine Fehlermeldung hat die Persona nicht gesagt: sie steht weder im
         # nächsten Prompt noch in der Ablage. Was vorher kam, zählt als Antwort.
         answer, failure = split_llm_error(reply)
-        if failure is None or answer:
+        # Ohne ein Wort bleibt die Frage offen, und „Nochmal" stellt sie erneut.
+        if not unanswered and (failure is None or answer):
             message_history.append({"role": "assistant", "content": answer})
         # Jetzt — und nur jetzt — steht der Gesprächsstand fest (#59). Auch beim
         # Abbruch: die Teilantwort ist das, was der Nutzer behält, also gehört

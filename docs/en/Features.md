@@ -163,10 +163,10 @@ Additionally, `ui.type` can be set to `null` to operate the API exclusively. The
 While a reply is being generated, a **“Stop ⏹”** button takes the place of the send
 button in the web UI. Clicking it ends generation immediately and **keeps the partial
 answer** in the history, marked with `…[stopped]` — you usually stop precisely
-because the opening already tells you where this is going. In the single chat, for the
-briefing and in the AI dialog, Stop takes effect at the next word; while the persona is
-still waiting for its first one, it takes until then. In “Ask everyone” it takes effect
-immediately even during that time.
+because the opening already tells you where this is going. It takes effect immediately
+everywhere, even while the first word is still pending, for example because the model is
+loading. The question then stays open, and “Retry” asks it again. Ollama keeps working on
+the halted run until its first words; a new question may have to wait that long.
 
 Until the first word arrives the chat shows “…”. If the model does not answer at all,
 it says “⚠️ The model is not responding. Is Ollama running?” — that message is not part

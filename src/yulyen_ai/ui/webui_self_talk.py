@@ -6,7 +6,8 @@ Die Regeln dieses Wegs:
    endet mit dem Schlusswort, mit „Stop" oder wenn das Modell nicht antwortet.
    Wer hier eine Rundenzahl einbaut, dreht eine Entscheidung um.
 2. **Deshalb muss „Stop" sofort wirken** und den Dialog stehen lassen. Der
-   Beitrag kommt Token für Token, und der Kill-Switch wird bei jedem geprüft.
+   Beitrag kommt Token für Token durch `iter_until_stopped`, das auch dann nach
+   dem Kill-Switch sieht, wenn noch keines da ist.
    Vorher gab es nur „Neue Unterhaltung", und das warf den Dialog weg.
 3. **Start, Beiträge und Ende sind ein einziger Generator.** Der Runner lebt nur
    darin; an der Sitzung hängt allein der Kill-Switch.
@@ -26,6 +27,7 @@ from typing import TYPE_CHECKING, Any
 
 import gradio as gr
 
+from yulyen_ai.core.stoppable import iter_until_stopped
 from yulyen_ai.ui.self_talk import SelfTalkRunner, without_end_token
 from yulyen_ai.ui.session import SessionContext
 from yulyen_ai.ui.webui_chat import STREAM_FLUSH_INTERVAL_S
@@ -128,13 +130,12 @@ class SelfTalkController:
             chatbot=gr.update(value=[*chat, _speaker_bubble(speaker, "…")])
         )
         reply = ""
-        complete = False
         last_flush = 0.0
-        tokens = runner.stream_turn()
+        tokens = iter_until_stopped(
+            runner.stream_turn(), lambda: session.stop_requested(stop)
+        )
         try:
             for token in tokens:
-                if session.stop_requested(stop):
-                    break
                 reply += token
                 now = time.monotonic()
                 shown = readable_reply(self._t, without_end_token(reply))
@@ -145,13 +146,11 @@ class SelfTalkController:
                             value=[*chat, _speaker_bubble(speaker, shown)]
                         )
                     )
-            else:
-                complete = True
         finally:
             tokens.close()
 
         shown = readable_reply(self._t, without_end_token(reply))
-        if shown and not complete:
+        if shown and session.stop_requested(stop):
             shown += self._t("web_stream_stopped_suffix")
         # Leer heißt: nur das Schlusswort, oder angehalten vor dem ersten Token.
         if shown:

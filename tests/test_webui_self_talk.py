@@ -5,6 +5,7 @@ zählt — Stop mitten im Beitrag, Schlusswort, totes Backend — entscheidet si
 Zusammenspiel von Runner und Controller, nicht in einem von beiden.
 """
 
+import threading
 from itertools import count
 from unittest.mock import patch
 
@@ -141,13 +142,40 @@ def test_stop_works_in_the_middle_of_a_reply_and_keeps_the_dialog():
             controller.stop(session)
     last = outputs[-1]
 
-    assert len(pulled) == 4, "der Stream lief nach dem Stop weiter"
+    assert len(pulled) == 3, "der Stream lief nach dem Stop weiter"
     assert _bubbles(last)[1] == "**LEAH**\nHallo"
     assert _bubbles(last)[2].startswith("**PETER**\nWort1 Wort2 Wort3")
     assert _bubbles(last)[2].endswith(TEXTS["web_stream_stopped_suffix"])
     assert last["status_md"]["value"] == TEXTS["self_talk_stopped"]
     assert last["self_talk_again_btn"]["visible"] is True
     assert session.stream_stop is None
+
+
+def test_stop_works_before_the_first_word_of_a_reply():
+    """Das Modell lädt noch — der Dialog wartet nicht darauf (#113)."""
+    session = SessionContext()
+    release = threading.Event()
+    waited_out = []
+
+    def silent():
+        if not release.wait(5):
+            waited_out.append(True)
+        yield "zu spät"
+
+    controller = _controller([["Hallo"]], [silent()])
+    outputs = []
+    try:
+        for out in _run(controller, session):
+            outputs.append(out)
+            if _bubbles(out)[-1] == "**PETER**\n…":
+                threading.Timer(0.2, controller.stop, [session]).start()
+    finally:
+        release.set()
+    last = outputs[-1]
+
+    assert not waited_out, "Stop hat auf das erste Wort gewartet"
+    assert _bubbles(last) == ["Plant ein Picknick", "**LEAH**\nHallo"]
+    assert last["status_md"]["value"] == TEXTS["self_talk_stopped"]
 
 
 @pytest.mark.parametrize(

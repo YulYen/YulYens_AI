@@ -162,9 +162,10 @@ Während eine Antwort generiert wird, tritt in der Web-UI ein **„Stop ⏹"**-B
 die Stelle des Senden-Buttons. Ein Klick beendet die Generierung sofort und **behält
 die bereits geschriebene Teilantwort** im Verlauf, gekennzeichnet mit
 `…[abgebrochen]` — meist bricht man ja gerade ab, weil der Anfang schon zeigt,
-wohin es geht. Im Einzelchat, beim Briefing und im AI-Dialog greift der Stop beim
-nächsten Wort; wartet die Persona noch auf ihr erstes, dauert es also bis dahin.
-Bei „Frage an alle" greift er auch in dieser Zeit sofort.
+wohin es geht. Er greift überall auch dann sofort, wenn das erste Wort noch
+aussteht, etwa weil das Modell noch lädt. Die Frage bleibt dann offen, und
+„Nochmal" stellt sie erneut. Ollama rechnet am angehaltenen Lauf noch bis zu dessen
+ersten Worten weiter; eine neue Frage kann so lange warten müssen.
 
 Bis das erste Wort kommt, steht „…" im Chat. Antwortet das Modell gar nicht,
 steht dort „⚠️ Das Modell antwortet nicht. Läuft Ollama?" — die Meldung gehört

@@ -9,11 +9,11 @@ import time
 from collections.abc import Callable, Iterable, Iterator
 
 from yulyen_ai.config.personas import get_all_persona_names
+from yulyen_ai.core.stoppable import STOP_POLL_S
 from yulyen_ai.core.streaming_provider import YulYenStreamingProvider
 
-# Wie oft der parallele Broadcast nach dem Kill-Switch sieht, während kein Token
-# kommt — und wie lange er danach insgesamt noch auf die Worker wartet.
-STOP_POLL_S = 0.1
+# Wie lange der parallele Broadcast nach einem Stop insgesamt noch auf die
+# Worker wartet.
 STOP_GRACE_S = 0.2
 
 
