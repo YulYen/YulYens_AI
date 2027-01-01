@@ -368,8 +368,8 @@ RETIRED_KEYS: dict[str, str] = {
         "gibt es seit 4.0 nicht mehr (JSON-Austausch). Bitte löschen."
     ),
     "ui.experimental": (
-        "heißt seit 4.0 'ui.ask_all' (broadcast_mode → enabled, "
-        "broadcast_parallel → parallel). Bitte umbenennen, bis dahin gilt die "
+        "heißt seit 4.0 'ui.ask_all' (aus broadcast_mode wird "
+        "enabled, aus broadcast_parallel parallel). Bitte umbenennen, bis dahin gilt die "
         "Voreinstellung."
     ),
     "ui.web.share_auth": (

@@ -14,12 +14,12 @@ from __future__ import annotations
 import logging
 import subprocess
 from dataclasses import dataclass
-from pathlib import Path
 
 import requests
 
 from yulyen_ai.config import models
 from yulyen_ai.core.utils import wiki_mode_enabled
+from yulyen_ai.paths import ENSEMBLES_DIR
 
 CRITICAL = "critical"
 WARNING = "warning"
@@ -203,7 +203,7 @@ def check_config_schema(cfg) -> CheckResult:
     if ensemble:
         problems.extend(
             validate_ensemble(
-                Path("ensembles") / str(ensemble), str(getattr(cfg, "language", "de"))
+                ENSEMBLES_DIR / str(ensemble), str(getattr(cfg, "language", "de"))
             )
         )
 

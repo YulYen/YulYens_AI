@@ -89,3 +89,32 @@ def test_config_problems_end_up_in_the_logfile(tmp_path):
 
     (logfile,) = (tmp_path / "logs").glob("yulyen_ai_*.log")
     assert "[CONFIG]" in logfile.read_text(encoding="utf-8")
+
+
+def test_the_doctor_checks_the_ensemble_given_with_e(tmp_path):
+    """Aus einem fremden Ordner und mit `-e`: beides übersah der Doktor.
+
+    Er suchte `ensembles/` im aktuellen Ordner und ließ `-e` still fallen, also
+    prüfte er beim üblichen Start weder das Ensemble noch dessen Modell.
+    """
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        (REPO_ROOT / "config.yaml").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+
+    def doctor(ensemble: str) -> str:
+        return subprocess.run(
+            [sys.executable, "-m", "yulyen_ai", "--doctor", "-e", ensemble],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=120,
+            env={**os.environ, "YULYEN_SKIP_LOCAL_CONFIG": "1"},
+        ).stdout
+
+    assert "schema ok" in doctor("classic")
+    assert "examples/spaceship_crew" in doctor("examples/spaceship_crew").replace(
+        "\\", "/"
+    )

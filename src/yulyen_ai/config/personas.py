@@ -15,8 +15,12 @@ from .config_singleton import Config
 _ENSEMBLES_DIR = ENSEMBLES_DIR
 
 
-def _resolve_persona_files() -> tuple[Path, Path]:
-    """Return the base and locale persona files for the active ensemble."""
+def resolve_persona_files() -> tuple[Path, Path]:
+    """Return the base and locale persona files for the active ensemble.
+
+    Raises ``FileNotFoundError`` if one is missing. Entry points call this
+    first, so a dropped ensemble ends in one sentence instead of a stack trace.
+    """
 
     cfg = Config()
     ensemble = getattr(cfg, "ensemble", None)
@@ -44,7 +48,7 @@ def _resolve_persona_files() -> tuple[Path, Path]:
 def _load_system_prompts() -> list[dict[str, Any]]:
     """Loads persona data from the base and locale YAML files (cached per file state)."""
 
-    base_path, locale_path = _resolve_persona_files()
+    base_path, locale_path = resolve_persona_files()
     personas = _parse_persona_files(
         str(base_path),
         str(locale_path),
@@ -107,7 +111,7 @@ def get_default_model() -> str | None:
     neben ``personas:``. Ob es gilt, entscheidet ``config.models.shared_model``
     (Schalter ``core.allow_ensemble_models``).
     """
-    base_path, _ = _resolve_persona_files()
+    base_path, _ = resolve_persona_files()
     return _parse_default_model(str(base_path), base_path.stat().st_mtime_ns)
 
 

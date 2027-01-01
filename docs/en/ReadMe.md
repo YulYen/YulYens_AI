@@ -272,10 +272,10 @@ environment — Ollama reachability, pulled model, spaCy model, Kiwix, and VRAM 
 concrete fix hints instead of cryptic tracebacks:
 
 ```bash
-python -m yulyen_ai --doctor
+python -m yulyen_ai --doctor -e classic
 ```
 
-Exit code 1 signals a critical failure (handy for scripts).
+With `-e` it also checks the ensemble and the model it brings. Exit code 1 signals a critical failure (handy for scripts).
 
 The header line names the running version. You can also get it on its own with
 `python -m yulyen_ai --version`, and over HTTP as the `version` field of

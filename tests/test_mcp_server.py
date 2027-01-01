@@ -184,3 +184,18 @@ def test_a_crash_does_not_leak_its_message(tools, monkeypatch):
 
     assert result.is_error
     assert "geheim" not in result.content[0].text
+
+
+def test_a_missing_ensemble_ends_in_one_sentence(capsys):
+    """Ein MCP-Client zeigt von einem Stacktrace höchstens das Ende."""
+    from yulyen_ai.mcp_adapter.server import main
+
+    Config.reset_instance()
+    try:
+        with pytest.raises(SystemExit) as stopped:
+            main(["-e", "examples/spaceship_crew"])
+    finally:
+        Config.reset_instance()
+
+    assert stopped.value.code == 2
+    assert "examples/spaceship_crew" in capsys.readouterr().err

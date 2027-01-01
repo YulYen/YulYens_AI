@@ -36,9 +36,10 @@ in them turns out to be wrong, it gets corrected in a later entry.
 
 1. Pull, then run `pip install -e .` once in your virtual environment. From now
    on the app starts with `python -m yulyen_ai -e classic`.
-2. Run `python -m yulyen_ai --doctor`. It names every setting in your
-   `config.yaml` or `config.local.yaml` that this release has dropped or
-   renamed, and what to do about it. The start logs the same list.
+2. Run `python -m yulyen_ai --doctor -e classic` (or the ensemble you use). It
+   names every setting in your `config.yaml` or `config.local.yaml` that this
+   release has dropped or renamed, and what to do about it. The start logs the
+   same list.
 3. If your config has a `share_auth` block or names the ensemble
    `examples/spaceship_crew`, change that first — the start stops otherwise.
 4. Optional: `pip uninstall orjson`. Gradio used to bring it along; the app no
@@ -48,7 +49,7 @@ in them turns out to be wrong, it gets corrected in a later entry.
 Your conversations stay where they are and need no conversion.
 
 What is new for the person using it: a web UI that has been tidied up from the
-start page to the last sub-page, a "Stop" that works everywhere and at once,
+start page to the last sub-page, a "Stop" in every mode that works at once,
 and a clear message when the model does not answer. Ensembles can bring their
 own model, and a persona can be allowed to think first. In return several things
 that were hardly used are gone: voice input, the rating buttons, the JSON
@@ -95,10 +96,10 @@ export and `POST /ask`.
 - **`POST /ask` is gone — ask through `/v1/chat/completions`.** It could do
   nothing the OpenAI-compatible endpoint cannot: send
   `{"model": "<persona>", "messages": [{"role": "user", "content": "<question>"}]}`
-  and read `choices[0].message.content` instead of `answer`. A call to `/ask`
-  now gets a 404. `/health` and `/healthz` stay as they are, and so do the mail
-  adapter and the MCP server. The API title on `/docs` is now
-  "Yul Yen's AI Orchestra API".
+  and read `choices[0].message.content` instead of `answer`. A call to `/ask` now gets a
+  404. `/health` and `/healthz` stay as they are, and so do the mail adapter
+  and the MCP server. The API title on `/docs` is now "Yul Yen's AI Orchestra
+  API".
 
 - **Saving and loading conversations as JSON is gone** — the download button
   and the upload in the web UI, `/save` and "load conversation" in the
@@ -122,23 +123,23 @@ export and `POST /ask`.
   pursued. An existing `data/feedback_votes.jsonl` stays where it is and is
   neither read nor written any more — keep it or delete it.
 
-- **The sample ensemble `examples/spaceship_crew` is gone.** Its place is
-  taken by `examples/coding_team` (see Added), which reuses the four avatar
-  images. **If you start with `-e examples/spaceship_crew`** or have
-  `ensemble: "examples/spaceship_crew"` in your config, switch to another
-  ensemble, or the start stops (exit code 2); the crew itself remains in release `v3.0.0`.
+- **The sample ensemble `examples/spaceship_crew` is gone.** Its place is taken
+  by `examples/coding_team` (see Added), which reuses the four avatar images.
+  **If you start with `-e examples/spaceship_crew`** or have
+  `ensemble: "examples/spaceship_crew"` in your config, switch to another ensemble, or the
+  start stops (exit code 2); the crew itself remains in release `v3.0.0`.
 
 - **The measuring tools have left this repository.** `scripts/run_evals.py`,
   `scripts/run_bench.py`, `scripts/blind_tasting.py` and
   `scripts/probe_injection.py`, the eval corpora under `evals/`, the
-  `make evals`, `make evals-full`, `make bench` and `make test-all` targets
-  and the `ollama` test marker are gone; they live on in the project's
-  separate lab repository. What you run — the app, the API, the mail adapter,
-  the MCP server, `warmup_ping.py` — is unchanged. **If your
-  `config.local.yaml` has an `evals:` section, delete it.** The model reports that the README
-  linked for choosing a model are in release
-  [`v3.0.0`](https://github.com/YulYen/YulYens_AI/tree/v3.0.0/docs); the
-  README now carries the short answer as a table (VRAM → model → ensemble).
+  `make evals`, `make evals-full`, `make bench` and `make test-all` targets and
+  the `ollama` test marker are gone; they live on in the project's separate lab
+  repository. What you run — the app, the API, the mail adapter, the MCP
+  server, `warmup_ping.py` — is unchanged. **If your `config.local.yaml` has an
+  `evals:` section, delete it.** The model reports that the README linked for
+  choosing a model are in release
+  [`v3.0.0`](https://github.com/YulYen/YulYens_AI/tree/v3.0.0/docs); the README
+  now carries the short answer as a table (VRAM → model → ensemble).
 
 ### Added
 
@@ -222,9 +223,9 @@ export and `POST /ask`.
   `docs/en/Features.md`: ✅ standard, 🌟 on its way, 😎 experimental, 🤔 on
   probation. Changing or removing an experimental feature is a MINOR change
   from now on; it is still listed here.
-- **On probation (🤔) as of this release:** the Ask-All verdict 🎭, the
-  history card with full-text search, the MCP server and text-to-speech. Each
-  may be removed at the earliest in the release after this one. The conversation store
+- **On probation (🤔) as of this release:** the Ask-All verdict 🎭, the history
+  card with full-text search, the MCP server and text-to-speech. Each may be
+  removed at the earliest in the release after this one. The conversation store
   itself is not on probation.
 
 ### Removed
@@ -251,19 +252,24 @@ export and `POST /ask`.
   a very quick answer.
 - **"Retry" is available right after opening a conversation from the
   history.** The button used to stay hidden until the next answer.
-- **"Stop" in the web UI works while the model is still loading.** In the single
-  chat and for the briefing it used to take effect only once the first word had
-  arrived. The question then stays open, and "Retry" asks it again. Ollama itself notices at the first
-  words of the halted reply, so a new question may still have to wait for it.
+- **"Stop" in the web UI works while the model is still loading.** In the
+  single chat and for the briefing it used to take effect only once the first
+  word had arrived. The question then stays open, and "Retry" asks it again.
+  Ollama itself notices at the first words of the halted reply, so a new
+  question may still have to wait for it.
 - **`--doctor` and `/healthz` check the whole configuration.** They skipped
   `storage:`, `rss:` and every section they did not know, and reported "schema
   ok" where the start had warnings. An installation that was `ok` before may
   therefore show up as `degraded` now.
+- **`--doctor` respects `-e`.** It used to ignore the option, so it checked
+  neither that ensemble nor the model it brings. It also no longer reports a
+  missing file when it is started from another folder.
 - **Configuration warnings are in the log file.** Until now they only appeared
   on the console. They also say when a setting was dropped or renamed, instead
   of asking whether it is a typo, and name `config.local.yaml` if there is one.
 - **An ensemble that does not exist stops the start with one sentence** that
-  points to `--list-ensembles`, instead of a stack trace.
+  points to `--list-ensembles`, instead of a stack trace. The MCP server no
+  longer ends in one either.
 
 ## [3.0.0] - 2026-11-24
 

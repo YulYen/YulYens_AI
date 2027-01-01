@@ -282,10 +282,10 @@ Ollama-Erreichbarkeit, gepulltes Modell, spaCy-Modell, Kiwix und VRAM — mit ko
 Fix-Hinweisen statt kryptischer Tracebacks:
 
 ```bash
-python -m yulyen_ai --doctor
+python -m yulyen_ai --doctor -e classic
 ```
 
-Exit-Code 1 signalisiert einen kritischen Ausfall (praktisch für Skripte).
+Mit `-e` prüft er auch das Ensemble und das Modell, das es mitbringt. Exit-Code 1 signalisiert einen kritischen Ausfall (praktisch für Skripte).
 
 Die Kopfzeile nennt die laufende Version. Sie allein bekommt man auch mit
 `python -m yulyen_ai --version`, und über HTTP als Feld `version` in `/health`

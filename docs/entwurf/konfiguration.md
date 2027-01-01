@@ -55,6 +55,10 @@ melden es". Gestimmt hat es einmal. Was daraus folgt:
   Vorher sammelte er die Sektionen aus einer Liste ein, in der `storage` und
   `rss` fehlten und eine unbekannte nie stehen konnte. Die Tests prüften
   `validate_config` direkt und waren grün; die Lücke lag davor.
+- **`--doctor` nimmt `-e` wie der Start.** Vorher fiel es still weg, und wer
+  sein Ensemble so angibt (der übliche Weg), bekam weder dessen Dateien noch
+  dessen Modell geprüft. `ensembles/` kommt aus `yulyen_ai.paths`, nicht aus dem
+  aktuellen Ordner.
 - **Die Befunde stehen zweimal im Log, und das ist Absicht.** Beim Laden gibt es
   das Logfile noch nicht, sein Verzeichnis steht ja in der Config. Wer
   `init_logging` ruft, ruft danach `cfg.log_problems()`.
