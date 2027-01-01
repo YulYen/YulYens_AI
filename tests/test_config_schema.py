@@ -13,7 +13,7 @@ import pytest
 import yaml
 
 from yulyen_ai.config.config_singleton import Config
-from yulyen_ai.config.schema import validate_config, validate_ensemble
+from yulyen_ai.config.schema import RETIRED_KEYS, validate_config, validate_ensemble
 from yulyen_ai.core.system_checks import check_config_schema
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -150,6 +150,68 @@ def test_doctor_is_happy_with_the_real_config():
         assert check_config_schema(cfg).ok is True
     finally:
         Config.reset_instance()
+
+
+# Was eine gut genutzte config.local.yaml aus 3.0.0 enthält, das 4.0 nicht kennt.
+_LEFTOVERS_FROM_3_0 = {
+    "briefing": {"feeds": {}},
+    "evals": {"judge_model": "x"},
+    "stt": {"enabled": True},
+    "storage": {"file_exchange": True},
+    "ui": {
+        "experimental": {"broadcast_mode": False},
+        "web": {"share_auth": {"username": "", "password": ""}},
+    },
+}
+
+
+def test_start_and_doctor_report_every_leftover_of_an_update(
+    tmp_path, monkeypatch, caplog
+):
+    """Durch die echten Dateien, nicht nur durch `validate_config`.
+
+    Der Doktor sammelte die Sektionen aus einer eigenen Liste ein. `stt`,
+    `evals`, `briefing` und alles unter `storage` kamen dort nie an: „schema
+    ok", während der Start warnte und das Changelog den Doktor empfahl.
+    """
+    monkeypatch.delenv("YULYEN_SKIP_LOCAL_CONFIG", raising=False)
+    config = tmp_path / "config.yaml"
+    config.write_text(yaml.safe_dump(_real_config()), encoding="utf-8")
+    local = tmp_path / "config.local.yaml"
+
+    for section, leftover in _LEFTOVERS_FROM_3_0.items():
+        local.write_text(yaml.safe_dump({section: leftover}), encoding="utf-8")
+        Config.reset_instance()
+        caplog.clear()
+        try:
+            cfg = Config(str(config))
+            if section == "storage":
+                # `conftest.py` schaltet die Ablage ab und ersetzt die Sektion.
+                cfg.storage = leftover
+            result = check_config_schema(cfg)
+        finally:
+            Config.reset_instance()
+
+        assert result.ok is False, section
+        assert section in result.detail
+        assert "config.local.yaml" in result.detail, "falsche Datei genannt"
+        assert section in caplog.text
+
+
+@pytest.mark.parametrize("path", RETIRED_KEYS)
+def test_a_retired_key_is_not_called_a_typo(path):
+    """Schlägt auch an, wenn ein Key zurückkommt und hier stehen bleibt."""
+    data = _real_config()
+    node = data
+    *parents, key = path.split(".")
+    for part in parents:
+        node = node[part]
+    node[key] = {}
+
+    (problem,) = validate_config(data)
+
+    assert path in problem
+    assert "Tippfehler" not in problem
 
 
 def _ensemble_copy(tmp_path: Path) -> Path:

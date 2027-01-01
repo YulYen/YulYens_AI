@@ -30,49 +30,29 @@ in them turns out to be wrong, it gets corrected in a later entry.
 
 ## [Unreleased]
 
+**Updating from 3.0.0, step by step:**
+
+1. Pull, then run `pip install -e .` once in your virtual environment. From now
+   on the app starts with `python -m yulyen_ai -e classic`.
+2. Run `python -m yulyen_ai --doctor`. It names every setting in your
+   `config.yaml` or `config.local.yaml` that this release has dropped or
+   renamed, and what to do about it. The start logs the same list.
+3. If your config has a `share_auth` block or names the ensemble
+   `examples/spaceship_crew`, change that first — the start stops otherwise.
+4. Optional: `pip uninstall orjson`. Gradio used to bring it along; the app no
+   longer needs it, `pip` leaves it behind, and it has known vulnerabilities
+   without a fixed version.
+
+Your conversations stay where they are and need no conversion.
+
+What is new for the person using it: a web UI that has been tidied up from the
+start page to the last sub-page, a "Stop" that works everywhere and at once,
+and a clear message when the model does not answer. Ensembles can bring their
+own model, and a persona can be allowed to think first. In return several things
+that were hardly used are gone: voice input, the rating buttons, the JSON
+export and `POST /ask`.
+
 ### Breaking
-
-- **Saving and loading conversations as JSON is gone** — the download button
-  and the upload in the web UI, `/save` and "load conversation" in the
-  terminal, and the switch `storage.file_exchange`. If your
-  `config.local.yaml` still sets `storage.file_exchange`, delete the line: the
-  start logs a warning about an unknown key, and `--doctor` and `/healthz`
-  report it. The history and its Markdown export stay. **Without a login the
-  web UI keeps no history** (unless `storage.shared_without_login: true`), so
-  there is then no built-in way to save a chat as a file; the same goes for
-  Ask-All and the AI dialogue. JSON files you already have can still be opened
-  with release `v3.0.0`. In the terminal's start menu the numbers have moved
-  up: AI dialogue is now `2`, Ask-All `3`.
-
-- **Voice input (speech-to-text) is gone.** The microphone next to the input
-  field, the `stt:` section in `config.yaml` and the optional `faster-whisper`
-  integration are removed. If your `config.local.yaml` still has an `stt:`
-  section, delete it: the start logs a warning about an unknown key, and
-  `--doctor` and `/healthz` report it. You can uninstall `faster-whisper` and
-  `av`. Text-to-speech (read aloud) stays, on probation.
-
-- **The 👍/👎 buttons on answers are gone.** They wrote ratings to
-  `data/feedback_votes.jsonl` as training data, and that training is no longer
-  pursued. An existing `data/feedback_votes.jsonl` stays where it is and is
-  neither read nor written any more — keep it or delete it.
-
-- **`POST /ask` is gone — ask through `/v1/chat/completions`.** It could do
-  nothing the OpenAI-compatible endpoint cannot: send
-  `{"model": "<persona>", "messages": [{"role": "user", "content": "<question>"}]}`
-  and read `choices[0].message.content` instead of `answer`. A call to `/ask`
-  now gets a 404. `/health` and `/healthz` stay as they are, and so do the mail
-  adapter and the MCP server. The API title on `/docs` is now
-  "Yul Yen's AI Orchestra API".
-
-- **Ask-all is no longer "experimental" and has moved to `ui.ask_all`.**
-  `ui.experimental.broadcast_mode` is now `ui.ask_all.enabled`,
-  `ui.experimental.broadcast_parallel` is now `ui.ask_all.parallel`; the
-  `ui.experimental` block is gone. The old keys are **not** read any more:
-  if your `config.local.yaml` sets them, the start logs a warning about an
-  unknown key and `--doctor` and `/healthz` report it — rename them. Shipped
-  default is unchanged (ask-all on, parallel streaming on). **If you had
-  switched ask-all off** with `broadcast_mode: false`, it is back on until you
-  set `ui.ask_all.enabled: false`.
 
 - **The app is now an installable package and starts with
   `python -m yulyen_ai`.** `python src/launch.py` no longer exists. After
@@ -88,20 +68,6 @@ in them turns out to be wrong, it gets corrected in a later entry.
   and `static/` stay next to the code. A non-editable `pip install .` now stops
   at import with a message naming the right command.
 
-- **The measuring tools have left this repository.** `scripts/run_evals.py`,
-  `scripts/run_bench.py`, `scripts/blind_tasting.py` and
-  `scripts/probe_injection.py`, the eval corpora under `evals/`, the
-  `make evals`, `make evals-full`, `make bench` and `make test-all` targets
-  and the `ollama` test marker are gone; they live on in the project's
-  separate lab repository. What you run — the app, the API, the mail adapter,
-  the MCP server, `warmup_ping.py` — is unchanged. **If your
-  `config.local.yaml` has an `evals:` section, delete it:** the key is no
-  longer known, so the start logs a warning and `--doctor` and `/healthz`
-  report it as a configuration problem. The model reports that the README
-  linked for choosing a model are in release
-  [`v3.0.0`](https://github.com/YulYen/YulYens_AI/tree/v3.0.0/docs); the
-  README now carries the short answer as a table (VRAM → model → ensemble).
-
 - **A `share_auth` block in the config now stops the start** (exit code 4).
   `ui.web.share_auth` used to be read as a fallback login when no
   `ui.web.auth` section existed. Simply dropping it would have left such an
@@ -110,16 +76,67 @@ in them turns out to be wrong, it gets corrected in a later entry.
   `ui.web.auth`** (`provider: local`, `users: {name: "env:VARIABLE"}`) and
   delete the `share_auth` block — also an empty one.
 
+- **Ask-all is no longer "experimental" and has moved to `ui.ask_all`.**
+  `ui.experimental.broadcast_mode` is now `ui.ask_all.enabled`,
+  `ui.experimental.broadcast_parallel` is now `ui.ask_all.parallel`; the
+  `ui.experimental` block is gone. The old keys are **not** read any more,
+  so rename them. Shipped default is unchanged (ask-all on, parallel streaming
+  on). **If you had switched ask-all off** with `broadcast_mode: false`, it is
+  back on until you set `ui.ask_all.enabled: false`.
+
 - **The `briefing:` section is no longer read.** It has been called `rss:`
-  since 2.0.0 and was kept as an alias with a warning. **If your config still says
-  `briefing:`, rename it to `rss:`** — otherwise the feeds are off, the start
-  logs an unknown section and `--doctor` reports it.
+  since 2.0.0 and was kept as an alias with a warning. **If your config still
+  says `briefing:`, rename it to `rss:`** — otherwise your own feeds and
+  settings are ignored, and the feeds from the shipped `config.yaml` are read
+  instead.
+
+- **`POST /ask` is gone — ask through `/v1/chat/completions`.** It could do
+  nothing the OpenAI-compatible endpoint cannot: send
+  `{"model": "<persona>", "messages": [{"role": "user", "content": "<question>"}]}`
+  and read `choices[0].message.content` instead of `answer`. A call to `/ask`
+  now gets a 404. `/health` and `/healthz` stay as they are, and so do the mail
+  adapter and the MCP server. The API title on `/docs` is now
+  "Yul Yen's AI Orchestra API".
+
+- **Saving and loading conversations as JSON is gone** — the download button
+  and the upload in the web UI, `/save` and "load conversation" in the
+  terminal, and the switch `storage.file_exchange`. If your
+  `config.local.yaml` still sets `storage.file_exchange`, delete the line. The
+  history and its Markdown export stay. **Without a login the
+  web UI keeps no history** (unless `storage.shared_without_login: true`), so
+  there is then no built-in way to save a chat as a file; the same goes for
+  Ask-All and the AI dialogue. JSON files you already have can still be opened
+  with release `v3.0.0`. In the terminal's start menu the numbers have moved
+  up: AI dialogue is now `2`, Ask-All `3`.
+
+- **Voice input (speech-to-text) is gone.** The microphone next to the input
+  field, the `stt:` section in `config.yaml` and the optional `faster-whisper`
+  integration are removed. If your `config.local.yaml` still has an `stt:`
+  section, delete it. You can uninstall `faster-whisper` and
+  `av`. Text-to-speech (read aloud) stays, on probation.
+
+- **The 👍/👎 buttons on answers are gone.** They wrote ratings to
+  `data/feedback_votes.jsonl` as training data, and that training is no longer
+  pursued. An existing `data/feedback_votes.jsonl` stays where it is and is
+  neither read nor written any more — keep it or delete it.
 
 - **The sample ensemble `examples/spaceship_crew` is gone.** Its place is
   taken by `examples/coding_team` (see Added), which reuses the four avatar
   images. **If you start with `-e examples/spaceship_crew`** or have
   `ensemble: "examples/spaceship_crew"` in your config, switch to another
-  ensemble; the crew itself remains in release `v3.0.0`.
+  ensemble, or the start stops (exit code 2); the crew itself remains in release `v3.0.0`.
+
+- **The measuring tools have left this repository.** `scripts/run_evals.py`,
+  `scripts/run_bench.py`, `scripts/blind_tasting.py` and
+  `scripts/probe_injection.py`, the eval corpora under `evals/`, the
+  `make evals`, `make evals-full`, `make bench` and `make test-all` targets
+  and the `ollama` test marker are gone; they live on in the project's
+  separate lab repository. What you run — the app, the API, the mail adapter,
+  the MCP server, `warmup_ping.py` — is unchanged. **If your
+  `config.local.yaml` has an `evals:` section, delete it.** The model reports that the README
+  linked for choosing a model are in release
+  [`v3.0.0`](https://github.com/YulYen/YulYens_AI/tree/v3.0.0/docs); the
+  README now carries the short answer as a table (VRAM → model → ensemble).
 
 ### Added
 
@@ -233,10 +250,18 @@ in them turns out to be wrong, it gets corrected in a later entry.
 - **"Retry" is available right after opening a conversation from the
   history.** The button used to stay hidden until the next answer.
 - **"Stop" in the web UI works while the model is still loading.** In the single
-  chat, for the briefing, in the AI dialogue and during the Ask-All verdict it
-  used to take effect only once the first word had arrived. The question then
-  stays open, and "Retry" asks it again. Ollama itself notices at the first
+  chat and for the briefing it used to take effect only once the first word had
+  arrived. The question then stays open, and "Retry" asks it again. Ollama itself notices at the first
   words of the halted reply, so a new question may still have to wait for it.
+- **`--doctor` and `/healthz` check the whole configuration.** They skipped
+  `storage:`, `rss:` and every section they did not know, and reported "schema
+  ok" where the start had warnings. An installation that was `ok` before may
+  therefore show up as `degraded` now.
+- **Configuration warnings are in the log file.** Until now they only appeared
+  on the console. They also say when a setting was dropped or renamed, instead
+  of asking whether it is a typo, and name `config.local.yaml` if there is one.
+- **An ensemble that does not exist stops the start with one sentence** that
+  points to `--list-ensembles`, instead of a stack trace.
 
 ## [3.0.0] - 2026-11-24
 

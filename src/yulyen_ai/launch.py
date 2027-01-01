@@ -85,6 +85,17 @@ def main():
             "Missing required parameter: --ensemble / -e. If you are not sure, use 'python -m yulyen_ai -e classic'"
         )
 
+    # Ein Update kann ein Beispiel-Ensemble streichen — das ist ein Satz wert,
+    # keinen Stacktrace aus dem Bau der Oberfläche.
+    if not (_ENSEMBLES_DIR / cfg.ensemble / "personas_base.yaml").is_file():
+        print(
+            f"[Yul Yens AI] Critical error: Ensemble '{cfg.ensemble}' not found "
+            f"in '{_ENSEMBLES_DIR}'. 'python -m yulyen_ai --list-ensembles' "
+            "shows what is there; choose one with -e or 'ensemble:' in the config.",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+
     # 1) Initialize logging first
     ensure_dir_exists(cfg.logging["dir"])
     logfile = os.path.join(
@@ -101,6 +112,7 @@ def main():
     logging.info(f"Using configuration file: {config_path}")
     logging.info("BOOT OK – Logging initialised and active.")
     logging.info(f"Python exe: {sys.executable}  version: {platform.python_version()}")
+    cfg.log_problems()
 
     # Optional: set httpx/urllib3 to WARNING for extra safety
     logging.getLogger("httpx").setLevel(logging.WARNING)

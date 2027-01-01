@@ -194,6 +194,7 @@ def main(argv: list[str] | None = None) -> int:
         ),
         to_console=False,
     )
+    cfg.log_problems()
     if wiki_mode_enabled((getattr(cfg, "wiki", {}) or {}).get("mode")):
         try:
             from yulyen_ai.launch import start_wiki_proxy_thread

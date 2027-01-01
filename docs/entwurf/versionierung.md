@@ -101,6 +101,14 @@ kopieren, ohne zu bemerken, dass `refactor(ui): …` dort nichts verloren hat.
 nicht pro Merge. Der Tag (`v1.2.3`) entsteht, *nachdem* beide Dateien
 übereinstimmen; er ist nicht Teil der Testprüfung, weil die CI flach auscheckt.
 
+**Vor einem MAJOR wird das Update einmal durchgespielt**, nicht nur gelesen
+(seit 4.0): den letzten Tag in ein eigenes venv, eine `config.local.yaml` mit
+allem, was unter „Breaking" steht, ein Gespräch in die Ablage, dann hochziehen
+und jeden Satz des Changelogs am Verhalten prüfen. Geht ohne Modell
+(`core.backend: dummy`). Bei 4.0 stimmten fünf Sätze nicht, obwohl jeder im
+selben PR wie sein Code entstanden war. Und ein „Fixed" für etwas, das es im
+letzten Release gar nicht gab, gehört nicht hinein.
+
 **Beim Taggen über die Releases-Oberfläche (geht vom Handy) zwei Handgriffe,
 die man beide leicht vergisst:**
 

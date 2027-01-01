@@ -282,7 +282,7 @@ The header line names the running version. You can also get it on its own with
 `/health` — useful before filing a bug report. What changed between two
 versions is in [`CHANGELOG.md`](../../CHANGELOG.md).
 
-`config.yaml` itself is checked as well: unknown keys are reported at **every** level, so `security.pii_protecton` instead of `pii_protection` or `storage.enable` instead of `enabled` no longer pass silently — a typo that otherwise just means the setting never takes effect. On a normal start this is only a log warning (a working setup must not fail over a schema), in the doctor it is a hard finding.
+`config.yaml` itself is checked as well: unknown keys are reported at **every** level, so `security.pii_protecton` instead of `pii_protection` or `storage.enable` instead of `enabled` no longer pass silently — a typo that otherwise just means the setting never takes effect. On a normal start this is only a log warning (a working setup must not fail over a schema), in the doctor it is a hard finding. If an update has dropped a setting, the message says what it is called now or that it can go.
 
 - **Terminal UI**
   - Use in the terminal when `ui.type: "terminal"`

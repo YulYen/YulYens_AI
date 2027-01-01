@@ -40,6 +40,12 @@ class Config:
     ui: dict[str, Any]
     wiki: dict[str, Any]
 
+    # Was beim Laden herauskam — für alle, die es später noch brauchen: das
+    # Logfile (gibt es beim Laden noch nicht) und der Doktor.
+    sections: tuple[str, ...]
+    source: str
+    problems: list[str]
+
     _instance: Config | None = None
 
     def __new__(cls, path: str = "config.yaml"):
@@ -72,6 +78,7 @@ class Config:
         # (e.g. real mail host/address) out of the tracked config.yaml.
         # Tests set YULYEN_SKIP_LOCAL_CONFIG=1 so a developer's personal
         # config.local.yaml cannot change test behavior vs. CI.
+        source = config_path.name
         if not os.environ.get("YULYEN_SKIP_LOCAL_CONFIG"):
             local_path = config_path.with_name("config.local.yaml")
             if local_path.is_file():
@@ -79,6 +86,9 @@ class Config:
                     local_data = yaml.safe_load(fh) or {}
                 if isinstance(local_data, dict):
                     _deep_merge(data, local_data)
+                    # Nach dem Merge weiß niemand mehr, aus welcher Datei ein
+                    # Wert kam. Beide nennen, sonst sucht man in der falschen.
+                    source = f"{config_path.name} + {local_path.name}"
 
         try:
             language = data.pop("language")
@@ -96,10 +106,10 @@ class Config:
         # laufendes Setup darf nicht an einem Schema scheitern, das die
         # persönliche config.local.yaml nie gesehen hat — hart wird es erst in
         # `--doctor` und /healthz.
-        for problem in validate_config(
-            {**data, "language": language}, source=str(config_path)
-        ):
-            logging.warning("[CONFIG] %s", problem)
+        self.sections = tuple(data)
+        self.source = source
+        self.problems = validate_config({**data, "language": language}, source=source)
+        self.log_problems()
 
         self.language = language
         # Anchor on the project root, independent of the config file location
@@ -116,6 +126,16 @@ class Config:
         # Ensure the attribute exists even before it is set explicitly — an
         # `ensemble:` key in the YAML is kept as documented fallback for `-e`.
         self.ensemble: str | None = getattr(self, "ensemble", None)
+
+    def log_problems(self) -> None:
+        """Die Schema-Befunde ins Log — beim Laden und nach `init_logging`.
+
+        Geladen wird, bevor es ein Logfile gibt: sein Verzeichnis steht in
+        dieser Config. Ohne den zweiten Aufruf standen die Befunde nur auf
+        stderr, und im Log, in das man später schaut, nichts davon.
+        """
+        for problem in self.problems:
+            logging.warning("[CONFIG] %s", problem)
 
     def override(self, section: str, updates: dict) -> None:
         """
