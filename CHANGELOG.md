@@ -30,6 +30,8 @@ in them turns out to be wrong, it gets corrected in a later entry.
 
 ## [Unreleased]
 
+## [4.0.0] - 2027-01-01
+
 **Updating from 3.0.0, step by step:**
 
 1. Pull, then run `pip install -e .` once in your virtual environment. From now
@@ -581,6 +583,7 @@ this file starts recording from this release onwards.
 For what the project is and does, see the [README](README.md); for the
 features in detail, [`docs/en/Features.md`](docs/en/Features.md).
 
-[Unreleased]: https://github.com/YulYen/YulYens_AI/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/YulYen/YulYens_AI/compare/v4.0.0...HEAD
+[4.0.0]: https://github.com/YulYen/YulYens_AI/compare/v3.0.0...v4.0.0
 [3.0.0]: https://github.com/YulYen/YulYens_AI/compare/v2.0.0...v3.0.0
 [2.0.0]: https://github.com/YulYen/YulYens_AI/compare/v1.1.0...v2.0.0
