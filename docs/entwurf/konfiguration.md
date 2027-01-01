@@ -44,6 +44,30 @@ Zwei Regeln fürs Weiterbauen, beide notwendig:
    steigt nur in echte Untermodelle ein. Sonst wäre jeder angelegte Nutzer eine
    Warnung — und Warnungen, die immer kommen, liest bald niemand mehr.
 
+### Was ein Update aus der Config macht (2027-01-01)
+
+Vor 4.0 wurde der Umstieg einmal ganz durchgespielt: 3.0.0 mit eigenem venv,
+eine `config.local.yaml` mit allem, was seither gestrichen ist, dann hochgezogen.
+Das Changelog versprach fünfmal „der Start loggt es, `--doctor` und `/healthz`
+melden es". Gestimmt hat es einmal. Was daraus folgt:
+
+- **Der Doktor prüft, was geladen wurde** (`Config.sections`) plus das Schema.
+  Vorher sammelte er die Sektionen aus einer Liste ein, in der `storage` und
+  `rss` fehlten und eine unbekannte nie stehen konnte. Die Tests prüften
+  `validate_config` direkt und waren grün; die Lücke lag davor.
+- **`--doctor` nimmt `-e` wie der Start.** Vorher fiel es still weg, und wer
+  sein Ensemble so angibt (der übliche Weg), bekam weder dessen Dateien noch
+  dessen Modell geprüft. `ensembles/` kommt aus `yulyen_ai.paths`, nicht aus dem
+  aktuellen Ordner.
+- **Die Befunde stehen zweimal im Log, und das ist Absicht.** Beim Laden gibt es
+  das Logfile noch nicht, sein Verzeichnis steht ja in der Config. Wer
+  `init_logging` ruft, ruft danach `cfg.log_problems()`.
+- **Ein gestrichener Schalter kommt in `RETIRED_KEYS`** (`config/schema.py`),
+  mit einem Satz, was zu tun ist. „Tippfehler?" ist nach einem Update die
+  falsche Frage.
+- **Die Meldung nennt beide Dateien**, wenn es eine `config.local.yaml` gibt.
+  Nach dem Merge weiß niemand mehr, woher ein Wert kam.
+
 **Ensemble-Dateien: seit #106 die Persona-Ebene, seit #105 auch die oberste
 (`default_modell:`).** Bis dahin prüfte
 `validate_ensemble` Typen, aber keine unbekannten Keys, also lief ein

@@ -353,6 +353,32 @@ def _format_errors(exc: ValidationError, *, where: str) -> list[str]:
     return problems
 
 
+# Schalter, die es einmal gab. Nur sie brauchen eine Liste: dass ein Key
+# *unbekannt* ist, sagt das Modell, dass er *gestrichen* wurde, weiß es nicht
+# mehr — und „Tippfehler?" schickt jemanden nach einem Update auf die falsche
+# Suche. Ein Eintrag darf weg, wenn niemand mehr von so weit hinten kommt.
+RETIRED_KEYS: dict[str, str] = {
+    "briefing": (
+        "heißt seit 4.0 nur noch 'rss'. Bitte umbenennen, sonst bleiben "
+        "diese Feeds ungelesen."
+    ),
+    "evals": "gibt es seit 4.0 nicht mehr (Messwerkzeuge). Bitte löschen.",
+    "stt": "gibt es seit 4.0 nicht mehr (Spracheingabe). Bitte löschen.",
+    "storage.file_exchange": (
+        "gibt es seit 4.0 nicht mehr (JSON-Austausch). Bitte löschen."
+    ),
+    "ui.experimental": (
+        "heißt seit 4.0 'ui.ask_all' (aus broadcast_mode wird "
+        "enabled, aus broadcast_parallel parallel). Bitte umbenennen, bis dahin gilt die "
+        "Voreinstellung."
+    ),
+    "ui.web.share_auth": (
+        "gibt es seit 4.0 nicht mehr, und die Web-UI startet damit nicht. "
+        "Bitte den Nutzer nach 'ui.web.auth' umziehen und den Block löschen."
+    ),
+}
+
+
 def _extra_key_problems(model: BaseModel, *, source: str, path: str = "") -> list[str]:
     """Meldet unbekannte Keys auf **jeder** Ebene, nicht nur ganz oben (#66).
 
@@ -372,6 +398,9 @@ def _extra_key_problems(model: BaseModel, *, source: str, path: str = "") -> lis
     problems: list[str] = []
     for key in sorted(model.model_extra or {}):
         where = f"{path}{key}" if path else key
+        if where in RETIRED_KEYS:
+            problems.append(f"{source}: '{where}' {RETIRED_KEYS[where]}")
+            continue
         kind = "Sektion" if not path else "Einstellung"
         problems.append(f"{source}: unbekannte {kind} '{where}' — Tippfehler?")
 

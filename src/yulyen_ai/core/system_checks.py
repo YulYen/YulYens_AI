@@ -14,12 +14,12 @@ from __future__ import annotations
 import logging
 import subprocess
 from dataclasses import dataclass
-from pathlib import Path
 
 import requests
 
 from yulyen_ai.config import models
 from yulyen_ai.core.utils import wiki_mode_enabled
+from yulyen_ai.paths import ENSEMBLES_DIR
 
 CRITICAL = "critical"
 WARNING = "warning"
@@ -130,20 +130,6 @@ def check_kiwix_reachable(host: str | None, port, timeout: float = 2.0) -> Check
     return CheckResult("kiwix", True, WARNING, f"reachable at {target}")
 
 
-# Sektionen, die check_config_schema aus der geladenen Config einsammelt.
-_CONFIG_SECTIONS = (
-    "core",
-    "ui",
-    "wiki",
-    "logging",
-    "api",
-    "security",
-    "tts",
-    "email_adapter",
-    "context_management",
-)
-
-
 def _nvidia_memory(timeout: float = 5.0) -> tuple[int, int] | None:
     """(used, total) in MiB — None, wenn es keine NVIDIA-GPU gibt."""
     try:
@@ -197,22 +183,27 @@ def check_config_schema(cfg) -> CheckResult:
 
     Beim Start wird nur gewarnt (siehe config/schema.py) — hier zählt derselbe
     Befund als Fehlschlag. Der Doktor ist der Ort, an dem man Strenge will.
-    """
-    from yulyen_ai.config.schema import validate_config, validate_ensemble
 
-    data = {
-        key: getattr(cfg, key)
-        for key in _CONFIG_SECTIONS
-        if getattr(cfg, key, None) is not None
-    }
-    data["language"] = getattr(cfg, "language", "")
-    problems = validate_config(data)
+    Geprüft wird, was das Schema kennt, **und** was wirklich geladen wurde. Eine
+    Liste der Sektionen an dieser Stelle war der Fehler: `storage` und `rss`
+    fehlten darin, und eine unbekannte Sektion kann in keiner Liste stehen — der
+    Doktor meldete „schema ok", wo der Start fünf Warnungen hatte.
+    """
+    from yulyen_ai.config.schema import (
+        ConfigSchema,
+        validate_config,
+        validate_ensemble,
+    )
+
+    keys = [*ConfigSchema.model_fields, *getattr(cfg, "sections", ())]
+    data = {key: getattr(cfg, key) for key in keys if hasattr(cfg, key)}
+    problems = validate_config(data, source=getattr(cfg, "source", "config.yaml"))
 
     ensemble = getattr(cfg, "ensemble", None)
     if ensemble:
         problems.extend(
             validate_ensemble(
-                Path("ensembles") / str(ensemble), str(getattr(cfg, "language", "de"))
+                ENSEMBLES_DIR / str(ensemble), str(getattr(cfg, "language", "de"))
             )
         )
 

@@ -344,6 +344,8 @@ meist ein Fehler, der genau so passiert ist — steht in der verlinkten Datei.
 - **Neue Config-Option = Feld im pydantic-Modell** (`config/schema.py`), keine
   Liste daneben. Unbekannte Keys warnen rekursiv; Mappings mit Nutzer-Keys
   bleiben `dict[str, Any]`. Beim Start nur Warnung, `--doctor`/`/healthz` hart.
+- **Gestrichene Config-Option = Eintrag in `RETIRED_KEYS`** mit dem Ersatz, sonst
+  fragt das Update „Tippfehler?".
 - Tests setzen `YULYEN_SKIP_LOCAL_CONFIG=1` und `storage.enabled: false`
   (autouse in `tests/conftest.py`); ein Config-Objekt baut man nicht von Hand.
 

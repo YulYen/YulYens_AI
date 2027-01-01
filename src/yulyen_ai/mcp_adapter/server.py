@@ -181,6 +181,10 @@ def main(argv: list[str] | None = None) -> int:
     cfg.ensemble = args.ensemble or getattr(cfg, "ensemble", None)
     if not cfg.ensemble:
         parser.error("Missing required parameter: --ensemble / -e (e.g. -e classic)")
+    try:
+        personas.resolve_persona_files()
+    except FileNotFoundError as exc:
+        parser.error(str(exc))
     configure_process(cfg)
 
     # Nur in die Datei: was ein MCP-Client von stderr mitliest, landet je
@@ -194,6 +198,7 @@ def main(argv: list[str] | None = None) -> int:
         ),
         to_console=False,
     )
+    cfg.log_problems()
     if wiki_mode_enabled((getattr(cfg, "wiki", {}) or {}).get("mode")):
         try:
             from yulyen_ai.launch import start_wiki_proxy_thread

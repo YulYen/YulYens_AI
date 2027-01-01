@@ -20,6 +20,7 @@ from yulyen_ai.config.config_singleton import Config
 
 # Logging setup
 from yulyen_ai.config.logging_setup import init_logging
+from yulyen_ai.config.personas import resolve_persona_files
 from yulyen_ai.core.utils import ensure_dir_exists, wiki_mode_enabled
 from yulyen_ai.paths import ENSEMBLES_DIR
 from yulyen_ai.version import __version__
@@ -70,7 +71,7 @@ def main():
     args = parser.parse_args()
 
     if args.doctor:
-        sys.exit(_run_doctor(args.config))
+        sys.exit(_run_doctor(args.config, args.ensemble))
 
     if args.list_ensembles:
         sys.exit(_list_ensembles())
@@ -83,6 +84,16 @@ def main():
     if not cfg.ensemble:
         parser.error(
             "Missing required parameter: --ensemble / -e. If you are not sure, use 'python -m yulyen_ai -e classic'"
+        )
+
+    # Ein Update kann ein Beispiel-Ensemble streichen — das ist ein Satz wert,
+    # keinen Stacktrace aus dem Bau der Oberfläche.
+    try:
+        resolve_persona_files()
+    except FileNotFoundError as exc:
+        parser.error(
+            f"{exc} 'python -m yulyen_ai --list-ensembles' shows what is there; "
+            "choose one with -e or 'ensemble:' in the config."
         )
 
     # 1) Initialize logging first
@@ -101,6 +112,7 @@ def main():
     logging.info(f"Using configuration file: {config_path}")
     logging.info("BOOT OK – Logging initialised and active.")
     logging.info(f"Python exe: {sys.executable}  version: {platform.python_version()}")
+    cfg.log_problems()
 
     # Optional: set httpx/urllib3 to WARNING for extra safety
     logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -224,8 +236,12 @@ def _load_config_for_cli(config_path: str | None) -> "Config":
         sys.exit(3)
 
 
-def _run_doctor(config_path: str | None) -> int:
-    """Run system preflight checks, print a report, return a process exit code."""
+def _run_doctor(config_path: str | None, ensemble: str | None = None) -> int:
+    """Run system preflight checks, print a report, return a process exit code.
+
+    `-e` counts here as it does for the start: without it the doctor would
+    check `core.model_name` although the ensemble brings its own model.
+    """
     from colorama import Fore, Style
     from colorama import init as colorama_init
 
@@ -236,6 +252,8 @@ def _run_doctor(config_path: str | None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
     cfg = _load_config_for_cli(config_path)
+    if ensemble:
+        cfg.ensemble = ensemble
     results = run_checks(cfg)
 
     symbols = {
